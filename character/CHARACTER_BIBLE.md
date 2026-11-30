@@ -120,6 +120,14 @@ Use the attached reference as the facial identity and body source. [FIXED CHARAC
 
 ---
 
+## 8b. Soul ID test log
+| Date | Test | Result |
+|---|---|---|
+| 2026-11-30 | Face close-up (87353ec5) | PASS, clearly the same person; lower face slightly fuller |
+| 2026-11-30 | Full body, green satin (c63549b3) | Approved by owner as the BODY REFERENCE |
+| 2026-11-30 | Repeat A, black dress 3/4 (2d8ba9ad) | BORDERLINE: bust and hips more exaggerated than the reference |
+| 2026-11-30 | Repeat B, white tank + jeans (218cea13) | PASS: close to the reference |
+
 ## 9. Consistency checklist (run on every output)
 - [ ] Same face shape, jawline and apparent age
 - [ ] Same eye shape and spacing; hazel-brown colour
