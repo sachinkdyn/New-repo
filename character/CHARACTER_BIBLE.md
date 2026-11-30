@@ -24,7 +24,7 @@ The text in this file is supporting guidance only. The identity source is always
 | Master Higgsfield job ID | `c796c4b3-fe0a-4756-9ae1-ef17833c88fa` (GPT Image 2.6 edit) |
 | **Higgsfield Element** | "AI Influencer Master v1", handle `@char_ai-influencer-master-v1_v1`, ID `6d9f52a2-35cc-4fd3-a596-05a77ec5ac2c` |
 | Element usage in tool calls | Put `<<<6d9f52a2-35cc-4fd3-a596-05a77ec5ac2c>>>` in the prompt (MCP), or pick it from **@ Elements → My Elements** in the Higgsfield UI |
-| Soul ID | Not trained yet. Needs 20–80 consistent photos and a paid plan, per the official docs. |
+| **Soul ID** | "AI Influencer Master v1", soul_id `199eb2da-feb7-415c-82b8-6d20b3654bf2`, type soul_2. Trained on 20 approved images (7 master views + 13 from `soul_training_v1/`; t07 is the over-shoulder shot; t09 and t16 excluded for body drift). Use with Soul 2.0 / Soul Cinema. Per the docs it also appears in Elements for Seedance. |
 
 ### Approved reference views
 
