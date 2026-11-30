@@ -2,7 +2,15 @@
 
 **Status:** LOCKED (approved by owner on 2026-11-30)
 **Version:** v1
+**RULE #1 (owner's top priority): The character must never look inconsistent, in any image, any video frame, any shot.** Any output where the face, skin or body drifts from the master is rejected, never posted, and never used as a new reference.
+
 **Rule:** The face must not be redesigned, beautified or changed without the owner's explicit approval. Any approved change creates a new version (v2) and never overwrites v1.
+
+### Video production rules (learned from the first failed Kling test)
+1. Aspect ratio is always set to **9:16** before generating. A mismatch between the start frame and the output ratio makes the model rebuild the scene and body.
+2. Every video gets a **start frame AND an end frame** of our character, both made from the Element.
+3. Keep clips short (4–6 s) with simple motion. Split complex choreography into several clips.
+4. QC every output at the start, every turn, every cut and the end before accepting it.
 
 ---
 
