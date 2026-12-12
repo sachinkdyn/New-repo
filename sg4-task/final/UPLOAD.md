@@ -7,10 +7,9 @@ Task: `task-94a8ab69` (Zephyr on Renode brief). Box settings mat badlo.
 | 3.1 Title | `SG-4 slide gate: controller for the MD-40 drive` | |
 | 3.2 Context | khaali chhod do | |
 | 3.3 Prompt | poora text paste karo | `4_prompt/PROMPT.md` |
-| 4 Files | `environment/data/task/` folder bana kar usme teeno upload karo (model ko `/app/data/task/` mein milti hain) | `3_files/sg4.zip`, `3_files/MD-40_extract.txt`, `3_files/SG-4_mechanics.txt` |
-| 4 Hooks | setup hook | `3_hooks/setup.sh` |
+| 4 Files | `app/data/task/` mein dono docs; `sg4.zip` khud `/app/files/` mein jaati hai (hook nahi chahiye) | `3_files/sg4.zip`, `3_files/MD-40_extract.txt`, `3_files/SG-4_mechanics.txt` |
 | 5.1 Your steps | paste karo | `5.1_steps/steps.md` |
-| 5.2 Correct answer | upload karo; answer path: `/app/sg4/` | `5.2_correct_answer/gold.py` |
+| 5.2 Correct answer | upload karo; answer path: `/home/engineer/sg4/` | `5.2_correct_answer/gold.py` |
 | 5.3 Common mistakes | teeno upload karo | `5.3_common_mistakes/naive_a.py`, `naive_b.py`, `naive_c.py` |
 | 5.4 Verifier | is folder ki **saari 21 files** flat upload karo (koi folder nahi) | `5.4_verifier/*` |
 | 6 Verify | dabao; SOUND aana chahiye | |

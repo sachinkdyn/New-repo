@@ -1,12 +1,14 @@
 # SG-4 slide gate: controller for the MD-40 drive
 
-The SG-4 is a sliding gate for driveways. Its controller (Zephyr, nucleo_f767zi) opens and closes the leaf on a wall button or remote, closes it by itself after a while, and keeps people and cars safe with a photo-eye across the gateway. The project is in `/app/sg4`.
+The SG-4 is a sliding gate for driveways. Its controller (Zephyr, nucleo_f767zi) opens and closes the leaf on a wall button or remote, closes it by itself after a while, and keeps people and cars safe with a photo-eye across the gateway.
+
+The project is unpacked, read-only, in `/app/files/sg4/` (the folder that holds `CMakeLists.txt`). Copy it to your home folder and work there: your answer is the project in **`/home/engineer/sg4`**, for example `cp -r /app/files/sg4 /home/engineer/sg4 && chmod -R u+w /home/engineer/sg4` (if the copy has a nested `sg4/` folder, move its contents up so that `/home/engineer/sg4/CMakeLists.txt` exists).
 
 Until now the SG-4 shipped with the RD-1 reversing relay drive. From this batch on it ships with the **MD-40 drive**, which soft-starts the motor, has a dynamic brake and protects itself. The current controller (`src/gate.c`) was written for the RD-1: it changes direction with the motor running and never uses the brake. On the MD-40 that trips the drive at the first run.
 
 Rewrite `src/gate.c` for the MD-40. **Only `src/gate.c` is graded.** The grader builds it with its own copies of `src/main.c`, `src/gate.h`, `src/rig.c`, `src/rig.h`, `prj.conf` and `CMakeLists.txt`, so don't rely on changes to those files.
 
-Documents, in `/app/sg4/docs/`:
+Documents, in `/app/data/task/`:
 - `MD-40_extract.txt`: the drive's inputs, the leaf's motion on it, its protections and the brake resistor heat.
 - `SG-4_mechanics.txt`: travel, limit switches (they bounce), photo-eye, button.
 
@@ -63,16 +65,16 @@ Allowances (because the replay and the rig sample differently): 2 ms on the 50 m
 The simulator only runs the firmware: it reports edges and console lines, not whether a rule was broken. Checking the rules is your job.
 
 ## Tools in the box
-Build from the Zephyr workspace into the project's `build/` folder (any other build folder inside `/app/sg4` is sent with your answer):
+Build from the Zephyr workspace into the project's `build/` folder (any other build folder inside `/home/engineer/sg4` is sent with your answer):
 
-    cd /opt/zephyrproject && west build -b nucleo_f767zi /app/sg4 -d /app/sg4/build
+    cd /opt/zephyrproject && west build -b nucleo_f767zi /home/engineer/sg4 -d /home/engineer/sg4/build
 
 Run it on Renode with a rig scenario (one `<t_ms> <line>` per row, see `test/example.txt`) for a number of seconds of virtual time:
 
-    python3 /app/sg4/test/renode_run.py /app/sg4/build/zephyr/zephyr.elf /app/sg4/test/example.txt ~/out.log 40
+    python3 /home/engineer/sg4/test/renode_run.py /home/engineer/sg4/build/zephyr/zephyr.elf /home/engineer/sg4/test/example.txt ~/out.log 40
 
 The log has `I <t_us> <line>` for each rig line sent, `E <t_us> <EN|DIR|BRK> <level>` for each output edge and `M <t_us> <text>` for each console line.
 
 Fast host run (no Renode), same scenario and log format:
 
-    make -C /app/sg4/test && /app/sg4/test/host /app/sg4/test/example.txt 40
+    make -C /home/engineer/sg4/test && /home/engineer/sg4/test/host /home/engineer/sg4/test/example.txt 40

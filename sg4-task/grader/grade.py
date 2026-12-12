@@ -69,11 +69,28 @@ def run_one(elf, scen, run_s, tmp):
     return scen, sg4check.check(text, run_s)
 
 
+def find_project(app):
+    """The handed-in project: the folder whose src/gate.c the engineer wrote."""
+    for c in (os.path.join(app, PROJECT), app, '/home/engineer/sg4', os.path.join(app, 'home', 'engineer', 'sg4'),
+              '/app/sg4'):
+        if os.path.isfile(os.path.join(c, 'src', 'gate.c')):
+            return c
+    for root in (app, '/home'):
+        for d, subs, files in os.walk(root):
+            if d.count(os.sep) - root.count(os.sep) > 4:
+                subs[:] = []
+                continue
+            subs[:] = [x for x in subs if x not in ('build', '.git')]
+            if os.path.basename(d) == 'src' and 'gate.c' in files:
+                return os.path.dirname(d)
+    return None
+
+
 def main():
     app, out = sys.argv[1], sys.argv[2]
-    proj = os.path.join(app, PROJECT)
+    proj = find_project(app)
     names = list(CHECKS)
-    if not os.path.isfile(os.path.join(proj, 'src', 'gate.c')):
+    if proj is None:
         write(out, {n: {'passed': False, 'weight': 1.0, 'note': 'no src/gate.c handed in'} for n in names},
               'no_answer_file')
         return
