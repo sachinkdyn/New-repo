@@ -52,21 +52,31 @@ def write(path, checks, cat):
 
 def run_one(elf, scen, run_s, tmp):
     log = os.path.join(tmp, scen + '.log')
+    rlog = os.path.join(tmp, scen + '.renode.txt')
     env = dict(os.environ, RENODE_WALL_S=str(RUN_WALL_S))
     try:
-        subprocess.run([sys.executable, os.path.join(HERE, 'renode_run.py'), elf,
-                        os.path.join(HERE, scen), log, str(run_s)],
-                       env=env, timeout=RUN_WALL_S + 30,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        with open(rlog, 'w') as fh:
+            subprocess.run([sys.executable, os.path.join(HERE, 'renode_run.py'), elf,
+                            os.path.join(HERE, scen), log, str(run_s)],
+                           env=env, timeout=RUN_WALL_S + 30, stdout=fh, stderr=subprocess.STDOUT)
     except subprocess.TimeoutExpired:
         return scen, ['the run did not finish in its wall-clock limit']
+    except Exception as e:  # noqa: BLE001
+        return scen, ['the simulated run could not start: %r' % e]
     try:
         text = open(log).read()
     except OSError:
-        return scen, ['no log from the simulated run']
+        return scen, ['no log from the simulated run: ' + tail(rlog)]
     if 'SG4 READY' not in text:
-        return scen, ['the unit never printed SG4 READY']
+        return scen, ['the unit never printed SG4 READY: ' + tail(rlog)]
     return scen, sg4check.check(text, run_s)
+
+
+def tail(path, n=300):
+    try:
+        return ' '.join(open(path, errors='replace').read().split())[-n:]
+    except OSError:
+        return '(no renode output)'
 
 
 def find_project(app):
@@ -88,10 +98,28 @@ def find_project(app):
 
 def main():
     app, out = sys.argv[1], sys.argv[2]
+    try:
+        grade(app, out)
+    except Exception:  # noqa: BLE001
+        import traceback
+        msg = traceback.format_exc()[-500:]
+        print(msg)
+        write(out, {n: {'passed': False, 'weight': WEIGHT.get(n, 1.0), 'note': 'grader error: ' + msg}
+                    for n in CHECKS}, 'not_measured')
+
+
+def grade(app, out):
     proj = find_project(app)
     names = list(CHECKS)
     if proj is None:
-        write(out, {n: {'passed': False, 'weight': 1.0, 'note': 'no src/gate.c handed in'} for n in names},
+        seen = []
+        for root in (app, '/home'):
+            for d, subs, files in os.walk(root):
+                if d.count(os.sep) - root.count(os.sep) > 3:
+                    subs[:] = []
+                seen.append(d)
+        write(out, {n: {'passed': False, 'weight': 1.0,
+                        'note': 'no src/gate.c handed in; looked in: ' + ' '.join(seen[:40])[:500]} for n in names},
               'no_answer_file')
         return
     tmp = tempfile.mkdtemp()
@@ -103,12 +131,15 @@ def main():
         shutil.copy(os.path.join(proj, rel), os.path.join(src, rel))
     bdir = os.path.join(tmp, 'build')
     ws = os.environ.get('ZEPHYR_WORKSPACE', '/opt/zephyrproject')
+    west = shutil.which('west') or '/opt/venv/bin/west'
     try:
-        b = subprocess.run(['west', 'build', '-p', 'always', '-b', BOARD, src, '-d', bdir],
-                           cwd=ws, capture_output=True, text=True, timeout=BUILD_S)
+        b = subprocess.run([west, 'build', '-p', 'always', '-b', BOARD, src, '-d', bdir],
+                           cwd=ws if os.path.isdir(ws) else tmp, capture_output=True, text=True, timeout=BUILD_S)
         ok, msg = b.returncode == 0, (b.stdout + b.stderr)[-500:]
     except subprocess.TimeoutExpired:
         ok, msg = False, 'west build did not finish in %d s' % BUILD_S
+    except OSError as e:
+        ok, msg = False, 'west could not run: %r' % e
     elf = os.path.join(bdir, 'zephyr', 'zephyr.elf')
     if not ok or not os.path.isfile(elf):
         write(out, {n: {'passed': False, 'weight': 1.0, 'note': 'build failed: ' + msg} for n in names},

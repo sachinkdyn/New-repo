@@ -21,8 +21,19 @@ import subprocess
 import sys
 import tempfile
 
-RENODE = (os.environ.get('RENODE') or shutil.which('renode')
-          or os.path.join(os.environ.get('RENODE_ROOT', '/opt/renode'), 'renode'))
+def find_renode():
+    import glob
+    c = [os.environ.get('RENODE'), shutil.which('renode')]
+    root = os.environ.get('RENODE_ROOT', '/opt/renode')
+    c += [os.path.join(root, 'renode'), os.path.join(root, 'bin', 'renode'), '/usr/bin/renode',
+          '/usr/local/bin/renode'] + sorted(glob.glob('/opt/renode*/renode')) + sorted(glob.glob('/opt/*/renode'))
+    for x in c:
+        if x and os.path.isfile(x) and os.access(x, os.X_OK):
+            return x
+    return 'renode'
+
+
+RENODE = find_renode()
 WALL_S = int(os.environ.get('RENODE_WALL_S', '600'))
 
 HOOK = r'''
@@ -83,7 +94,7 @@ def main():
     open(resc, 'w').write('\n'.join(lines) + '\n')
     try:
         subprocess.run([RENODE, '--disable-gui', '--console', '-e', 'include @%s' % resc],
-                       stdout=None if os.environ.get('RDEBUG') else subprocess.DEVNULL,
+                       stdout=None,
                        stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=WALL_S)
     except subprocess.TimeoutExpired:
         open(out, 'a').write('TIMEOUT\n')
