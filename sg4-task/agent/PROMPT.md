@@ -6,7 +6,7 @@ Until now the SG-4 shipped with the RD-1 reversing relay drive. From this batch 
 
 Rewrite `src/gate.c` for the MD-40. **Only `src/gate.c` is graded.** The grader builds it with its own copies of `src/main.c`, `src/gate.h`, `src/rig.c`, `src/rig.h`, `prj.conf` and `CMakeLists.txt`, so don't rely on changes to those files.
 
-Documents, in `/app/files/`:
+Documents, in `/app/sg4/docs/`:
 - `MD-40_extract.txt`: the drive's inputs, the leaf's motion on it, its protections and the brake resistor heat.
 - `SG-4_mechanics.txt`: travel, limit switches (they bounce), photo-eye, button.
 

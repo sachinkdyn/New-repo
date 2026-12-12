@@ -4,8 +4,8 @@
 
 /* Bench rig: a model of the SG-4 gate leaf and the MD-40 drive, so the unit can run on the
    bench without the real gate. It produces the limit-switch and FAULT inputs. On the real
-   unit these come from the switches and the drive; the model follows /app/files/MD-40_extract.txt
-   and /app/files/SG-4_mechanics.txt. */
+   unit these come from the switches and the drive; the model follows docs/MD-40_extract.txt
+   and docs/SG-4_mechanics.txt. */
 
 void rig_init(void);
 /* Advance the rig to now_ms with the outputs that have been applied since the last call. */
