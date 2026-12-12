@@ -1,0 +1,5 @@
+# <t_ms> <line>: typed on the unit's console at t_ms after power-on
+500 BTN
+20000 BTN
+23000 EYE 1
+23300 EYE 0

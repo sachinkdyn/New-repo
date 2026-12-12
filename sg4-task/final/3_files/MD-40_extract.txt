@@ -1,0 +1,33 @@
+MD-40 gate motor drive: extract for SG-4 integration (rev B, bench-verified)
+=========================================================================
+
+Control inputs (3.3 V logic)
+  EN    1 = run the motor in the direction set by DIR, 0 = motor not driven
+  DIR   1 = open, 0 = close (seen from the gate leaf)
+  BRK   1 = dynamic brake: the motor windings are shorted through the brake resistor
+
+Motion of the SG-4 leaf on this drive (measured on the SG-4 test gate)
+  Speed           full speed 250 mm/s.
+  Soft start      while EN = 1 the drive ramps the speed up at a constant
+                  166.7 mm/s^2 (0 to 250 mm/s in 1.5 s), then holds 250 mm/s.
+                  The ramp starts from the speed the leaf has, when the leaf is at
+                  rest or already moving in the DIR direction.
+  Coast           EN = 0, BRK = 0: the leaf slows at a constant 138.9 mm/s^2
+                  (250 mm/s to rest in 1.8 s).
+  Dynamic brake   EN = 0, BRK = 1: the leaf slows at a constant 625 mm/s^2
+                  (250 mm/s to rest in 0.4 s). BRK has no effect on a leaf at rest.
+  Stopped         the drive counts the motor as stopped below 2 mm/s.
+
+Protection (any of these trips the drive)
+  1. EN = 1 and BRK = 1 at the same time.
+  2. DIR changes while the motor turns at 2 mm/s or more.
+  3. EN rises less than 200 ms after the last DIR change (DIR set-up time).
+  4. Brake resistor overheat, see below.
+  A trip latches: the drive stops driving and braking (the leaf coasts), and FAULT
+  goes high until the drive is powered off. On a gate this means a service call.
+
+Brake resistor heat
+  The resistor's heat is counted in "full-speed stops": braking from speed v1 to v2
+  adds (v1^2 - v2^2) / 250^2, so one full brake from 250 mm/s to rest adds 1.00 and a
+  brake from 125 mm/s to rest adds 0.25. The resistor sheds 0.02 per second, all the
+  time. The drive trips when the heat goes above 1.50. Coasting adds no heat.

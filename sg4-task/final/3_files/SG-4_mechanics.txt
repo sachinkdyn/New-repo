@@ -1,0 +1,19 @@
+SG-4 slide gate: mechanics and sensors
+======================================
+
+Leaf travel     2500 mm between the closed end (position 0) and the open end.
+                The end stops are hard stops: a leaf that reaches an end stops there.
+
+Limit switches  one at each end, raw mechanical contacts (no debounce hardware).
+                Measured at the bench, times after the leaf reaches or leaves the end:
+                  arrival:   made at 0 ms, open 1 ms, made 3 ms, open 4 ms,
+                             made 7 ms, open 9 ms, made 12 ms, then made for good
+                  departure: open at 0 ms, made 2 ms, open 3 ms, made 6 ms,
+                             open 8 ms, then open for good
+                The first make of an arrival is the moment the leaf is at the end.
+
+Photo-eye       across the gateway, 300 mm in front of the closed leaf position.
+                Output: beam broken / clear. No filtering is needed.
+
+Wall button     one button (and the remotes, which act as the same button). The unit
+                gets one event per press.

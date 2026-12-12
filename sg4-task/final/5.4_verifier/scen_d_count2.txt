@@ -1,0 +1,8 @@
+# the count starts again once the open end is reached
+500 BTN
+12500 BTN
+14000 EYE 1
+14300 EYE 0
+19500 BTN
+20800 EYE 1
+21100 EYE 0

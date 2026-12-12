@@ -1,0 +1,11 @@
+# a child plays in the gateway: three beam breaks at full closing speed
+500 BTN
+12500 BTN
+16000 EYE 1
+16300 EYE 0
+21800 BTN
+25500 EYE 1
+25800 EYE 0
+31300 BTN
+35000 EYE 1
+35300 EYE 0

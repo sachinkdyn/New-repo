@@ -1,0 +1,6 @@
+# open, press at the open end with the beam broken (ignored), close by press
+500 BTN
+12500 EYE 1
+13000 BTN
+13500 EYE 0
+14500 BTN
