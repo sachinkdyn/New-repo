@@ -20,7 +20,7 @@ import sg4check  # noqa: E402
 PROJECT = 'sg4'
 BOARD = 'nucleo_f767zi'
 BUILD_S = 360
-RUN_WALL_S = 240
+RUN_WALL_S = 150
 
 PRISTINE = {
     'CMakeLists.txt': 'pristine_CMakeLists.txt',
@@ -147,7 +147,8 @@ def grade(app, out):
         return
     jobs = [(s, r) for n in names for s, r in CHECKS[n]]
     res = {}
-    with cf.ThreadPoolExecutor(max_workers=2) as ex:
+    # One Renode at a time: it is multi-threaded, and two at once on 2 CPUs run ~10x slower.
+    with cf.ThreadPoolExecutor(max_workers=1) as ex:
         for scen, fails in ex.map(lambda j: run_one(elf, j[0], j[1], tmp), jobs):
             res[scen] = fails
     checks = {}
