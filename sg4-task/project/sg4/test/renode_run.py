@@ -40,9 +40,13 @@ HOOK = r'''
 m = self.Machine
 log = open(r"%(log)s", "w")
 def now(): return int(m.ElapsedVirtualTime.TimeElapsed.TotalMicroseconds)
+# Output edges are stamped with the unit's own 1 ms kernel tick count (read from RAM when the
+# pin changes), so the stamp does not depend on how Renode schedules its threads.
+_tick = m.SystemBus.GetSymbolAddress("curr_tick")
+def tick_us(): return int(m.SystemBus.ReadDoubleWord(_tick)) * 1000
 def mk(p):
     def edge(led, s):
-        log.write("E %%d %%s %%d\n" %% (now(), p, 1 if s else 0)); log.flush()
+        log.write("E %%d %%s %%d\n" %% (tick_us(), p, 1 if s else 0)); log.flush()
     return edge
 for _p, _n in (("EN", "GreenLED"), ("DIR", "BlueLED"), ("BRK", "RedLED")):
     m["sysbus.gpioPortB." + _n].StateChanged += mk(_p)
@@ -79,6 +83,7 @@ def main():
              'sysbus LoadELF @%s' % os.path.abspath(elf),
              'logLevel 3',
              'emulation SetAdvanceImmediately true',
+             'emulation SetGlobalQuantum "%s"' % os.environ.get('RENODE_QUANTUM', '0.05'),
              'include @%s' % hook]
     t_now = 0
     for t, text in rows:

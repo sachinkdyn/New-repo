@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -21,6 +22,9 @@ PROJECT = 'sg4'
 BOARD = 'nucleo_f767zi'
 BUILD_S = 360
 RUN_WALL_S = 150
+# report.py stops grade.py at 840 s: stop starting runs in time to always write a result.
+BUDGET_S = int(os.environ.get('SG4_BUDGET_S', '760'))
+T0 = time.time()
 
 PRISTINE = {
     'CMakeLists.txt': 'pristine_CMakeLists.txt',
@@ -34,12 +38,12 @@ GRADED = ['src/gate.c']
 
 # check -> scenarios (file, virtual seconds); a check passes only if all its runs pass
 CHECKS = {
-    'basic_operation': [('scen_g_basic1.txt', 46), ('scen_g_basic2.txt', 40)],
-    'auto_close': [('scen_g_auto.txt', 52)],
-    'beam_on_closing_ramp': [('scen_d_ramp1.txt', 40), ('scen_d_ramp2.txt', 40), ('scen_d_ramp3.txt', 40)],
-    'beam_while_coasting': [('scen_d_coast1.txt', 42), ('scen_d_coast2.txt', 42)],
-    'repeated_beam_breaks': [('scen_d_heat.txt', 60)],
-    'second_activation': [('scen_d_count1.txt', 48), ('scen_d_count2.txt', 46)],
+    'basic_operation': [('scen_g_basic1.txt', 30), ('scen_g_basic2.txt', 22)],
+    'auto_close': [('scen_g_auto.txt', 38)],
+    'beam_on_closing_ramp': [('scen_d_ramp1.txt', 21), ('scen_d_ramp2.txt', 21), ('scen_d_ramp3.txt', 20)],
+    'beam_while_coasting': [('scen_d_coast1.txt', 23), ('scen_d_coast2.txt', 24)],
+    'repeated_beam_breaks': [('scen_d_heat.txt', 42)],
+    'second_activation': [('scen_d_count1.txt', 29), ('scen_d_count2.txt', 28)],
 }
 
 WEIGHT = {'beam_while_coasting': 2.0, 'repeated_beam_breaks': 2.0}
@@ -50,19 +54,30 @@ def write(path, checks, cat):
         json.dump({'checks': checks, 'failure_category': cat}, fh, indent=2)
 
 
+WALL = {}
+
+
 def run_one(elf, scen, run_s, tmp):
     log = os.path.join(tmp, scen + '.log')
     rlog = os.path.join(tmp, scen + '.renode.txt')
-    env = dict(os.environ, RENODE_WALL_S=str(RUN_WALL_S))
+    left = BUDGET_S - (time.time() - T0)
+    if left < 20:
+        return scen, ['not run: the grader time budget was used up (%d s elapsed)' % (time.time() - T0)]
+    wall = int(min(RUN_WALL_S, left - 10))
+    env = dict(os.environ, RENODE_WALL_S=str(wall))
+    t1 = time.time()
     try:
         with open(rlog, 'w') as fh:
             subprocess.run([sys.executable, os.path.join(HERE, 'renode_run.py'), elf,
                             os.path.join(HERE, scen), log, str(run_s)],
-                           env=env, timeout=RUN_WALL_S + 30, stdout=fh, stderr=subprocess.STDOUT)
+                           env=env, timeout=wall + 15, stdout=fh, stderr=subprocess.STDOUT)
     except subprocess.TimeoutExpired:
-        return scen, ['the run did not finish in its wall-clock limit']
+        return scen, ['the run did not finish in %d s of wall-clock time' % wall]
     except Exception as e:  # noqa: BLE001
         return scen, ['the simulated run could not start: %r' % e]
+    finally:
+        WALL[scen] = time.time() - t1
+        print('run %s: %.0f s (total %.0f s)' % (scen, WALL[scen], time.time() - T0), flush=True)
     try:
         text = open(log).read()
     except OSError:
@@ -140,6 +155,7 @@ def grade(app, out):
         ok, msg = False, 'west build did not finish in %d s' % BUILD_S
     except OSError as e:
         ok, msg = False, 'west could not run: %r' % e
+    print('build: %.0f s' % (time.time() - T0), flush=True)
     elf = os.path.join(bdir, 'zephyr', 'zephyr.elf')
     if not ok or not os.path.isfile(elf):
         write(out, {n: {'passed': False, 'weight': 1.0, 'note': 'build failed: ' + msg} for n in names},
@@ -154,8 +170,9 @@ def grade(app, out):
     checks = {}
     for n in names:
         bad = ['%s: %s' % (s[5:-4], f) for s, _ in CHECKS[n] for f in res[s][:2]]
+        took = ' [wall %s s]' % '/'.join('%.0f' % WALL.get(s, 0) for s, _ in CHECKS[n])
         checks[n] = {'passed': not bad, 'weight': WEIGHT.get(n, 1.0),
-                     'note': '; '.join(bad)[:580] if bad else 'all runs met the requirements'}
+                     'note': ('; '.join(bad)[:540] if bad else 'all runs met the requirements') + took}
         print(n, 'PASS' if not bad else 'FAIL', checks[n]['note'])
     write(out, checks, None if all(c['passed'] for c in checks.values()) else 'tests_failed')
     shutil.rmtree(tmp, ignore_errors=True)
