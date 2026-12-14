@@ -36,6 +36,28 @@ def find_renode():
 RENODE = find_renode()
 WALL_S = int(os.environ.get('RENODE_WALL_S', '600'))
 
+def platform(d):
+    """The nucleo_f767zi platform without its SVD file: Renode would download that file
+    (register names for its log only) and, with no network, wait minutes for it."""
+    import re
+    roots = [os.path.dirname(os.path.realpath(RENODE)), os.environ.get('RENODE_ROOT', '/opt/renode'),
+             '/opt/renode', '/usr/lib/renode', '/usr/share/renode']
+    for r in roots:
+        cpu = os.path.join(r, 'platforms', 'cpus', 'stm32f777.repl')
+        board = os.path.join(r, 'platforms', 'boards', 'nucleo_f767zi.repl')
+        if os.path.isfile(cpu) and os.path.isfile(board):
+            t = open(cpu).read()
+            t = re.sub(r'^[ \t]*ApplySVD[^\n]*\n?', '', t, flags=re.M)
+            t = re.sub(r'^sysbus:[ \t]*\n[ \t]+init:[ \t]*\n*(?=\S|\Z)', '', t, flags=re.M)
+            ncpu = os.path.join(d, 'stm32f777_nosvd.repl')
+            open(ncpu, 'w').write(t)
+            b = open(board).read().replace('using "platforms/cpus/stm32f777.repl"', 'using "%s"' % ncpu)
+            nb = os.path.join(d, 'nucleo_f767zi_nosvd.repl')
+            open(nb, 'w').write(b)
+            return '@' + nb
+    return '@platforms/boards/nucleo_f767zi.repl'
+
+
 HOOK = r'''
 m = self.Machine
 log = open(r"%(log)s", "w")
@@ -79,7 +101,7 @@ def main():
     hook = os.path.join(d, 'hook.py')
     open(hook, 'w').write(HOOK % {'log': os.path.abspath(out)})
     lines = ['mach create',
-             'machine LoadPlatformDescription @platforms/boards/nucleo_f767zi.repl',
+             'machine LoadPlatformDescription %s' % platform(d),
              'sysbus LoadELF @%s' % os.path.abspath(elf),
              'logLevel 3',
              'emulation SetAdvanceImmediately true',
