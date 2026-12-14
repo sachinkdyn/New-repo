@@ -1,0 +1,6 @@
+/ {
+	zephyr,user {
+		ckp-gpios = <&gpioc 8 GPIO_ACTIVE_HIGH>;
+		coil-gpios = <&gpioc 0 GPIO_ACTIVE_HIGH>;
+	};
+};

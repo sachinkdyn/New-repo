@@ -1,0 +1,39 @@
+IG-2 ignition module - board, coil driver and timing map
+=========================================================
+
+MCU board: nucleo_f767zi (STM32F767, 216 MHz). The pins are set in app.overlay
+(zephyr,user node), which the IG-2 hardware fixes:
+- ckp-gpios  = PC8: crank sensor line (input; low while a tooth passes, see the engine
+               document).
+- coil-gpios = PC0: coil driver input. HIGH = current flows in the ignition coil
+               (dwell). The HIGH-to-LOW edge interrupts the current: that edge IS the
+               spark. The line is low at reset and must be low whenever no dwell is wanted.
+
+Coil and driver
+---------------
+- Dwell (time the coil is on before a spark): at least 2.5 ms for full spark energy.
+- The driver overheats if the coil stays on longer than 4.0 ms. This is a hard limit at all
+  times, whatever the engine does. Switching the coil off is the only way to end a dwell,
+  and it always makes a spark.
+
+Timing map
+----------
+Spark advance A (deg BTDC) against engine speed n (rpm); linear between the points,
+constant outside them:
+    n <= 1200 : 15
+    2000      : 22
+    3000      : 27
+    4000      : 30
+    n >= 5000 : 32
+The spark is commanded at 360 - A deg ATDC.
+n is the speed over the last complete revolution before the spark, measured tooth 11 to
+tooth 11: n = 60,000,000 / (time in us between the two most recent tooth-11 falling edges).
+
+Interference from the spark (engine only)
+-----------------------------------------
+Scope capture on the K-52 test engine, crank sensor line (PC8) and coil driver input
+(PC0), 50 sparks at 1,500-6,000 rpm:
+- 3 to 6 us after each PC0 falling edge, PC8 is pulled LOW for 8 to 15 us, then returns to
+  the level it had. When a tooth is under the sensor (line already low) nothing shows.
+- Nothing else couples into PC8.
+The lab dyno drives a dummy load in place of the coil: there is no such pulse on the dyno.

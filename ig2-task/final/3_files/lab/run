@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""IG-2 lab dyno: lab-bench <zephyr.elf> [procedure.txt]
+
+Flashes the unit (nucleo_f767zi on Renode), turns the K-52 engine on the speed-controlled dyno
+through the procedure and prints the unit's console and what the dyno's crank encoder saw.
+The dyno runs at one fixed load and temperature and drives a dummy load in place of the coil."""
+import os
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import ig2_engine  # noqa: E402
+import ig2_renode  # noqa: E402
+
+DEFAULT = """hold 1500 1.0
+ramp 3000 1.0
+hold 3000 0.5
+capture
+"""
+MAX_S = 6.0
+MAX_RATE = 2000.0
+
+
+def usage(msg):
+    print("lab-bench: " + msg)
+    print(__doc__)
+    print("""Procedure: one step per line, '#' starts a comment.
+  hold <rpm> <seconds>   hold a steady speed, 300..7000 rpm
+  ramp <rpm> <seconds>   change speed linearly to <rpm>, at most 2000 rpm/s
+  capture                print the crank tooth intervals of the next full revolution
+The unit is powered at t = 0 with the engine already turning at the first step's speed.
+A procedure lasts at most %.0f s.""" % MAX_S)
+    sys.exit(2)
+
+
+def parse(text):
+    steps, t, rpm, caps = [], 0.0, None, []
+    for n, raw in enumerate(text.splitlines(), 1):
+        line = raw.split("#")[0].split()
+        if not line:
+            continue
+        cmd = line[0].lower()
+        try:
+            if cmd == "capture" and len(line) == 1:
+                caps.append(t)
+                continue
+            if cmd not in ("hold", "ramp") or len(line) != 3:
+                raise ValueError
+            r, s = float(line[1]), float(line[2])
+        except ValueError:
+            usage("line %d: cannot read '%s'" % (n, raw.strip()))
+        if not 300 <= r <= 7000 or s <= 0:
+            usage("line %d: speed must be 300..7000 rpm and time > 0" % n)
+        if cmd == "hold":
+            if rpm is not None and abs(r - rpm) > 1e-6:
+                usage("line %d: hold at %g rpm, but the dyno is at %g rpm (use ramp)" % (n, r, rpm))
+            if rpm is None:
+                steps.append((0.0, r))
+            rpm = r
+        else:
+            if rpm is None:
+                usage("line %d: start with a hold" % n)
+            if abs(r - rpm) / s > MAX_RATE + 1e-6:
+                usage("line %d: %g rpm/s is faster than the dyno can follow (2000 rpm/s)" % (n, abs(r - rpm) / s))
+            rpm = r
+        steps.append((t, "start", cmd))
+        t += s
+        steps.append((t, rpm))
+    if t <= 0:
+        usage("empty procedure")
+    if t > MAX_S + 1e-9:
+        usage("procedure lasts %.2f s, at most %.0f s" % (t, MAX_S))
+    if caps and max(caps) > t - 0.03 - 120.0 / rpm:
+        # a capture near the end: keep the dyno at its last speed for two more revolutions
+        ext = 0.03 + 120.0 / rpm
+        steps.append((t, "start", "hold (capture)"))
+        t += ext
+        steps.append((t, rpm))
+    prof, marks = [], []
+    for s in steps:
+        if len(s) == 2:
+            prof.append(s)
+        else:
+            marks.append((s[0], s[2]))
+    return prof, marks, caps, t
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+        usage("give the firmware image")
+    elf = sys.argv[1]
+    if not os.path.isfile(elf):
+        usage("no such file: %s" % elf)
+    text = open(sys.argv[2]).read() if len(sys.argv) > 2 else DEFAULT
+    prof, marks, caps, t_end = parse(text)
+    run = ig2_engine.Run(prof, 77.0, 1.0)
+    d = tempfile.mkdtemp(prefix="ig2lab-")
+    res = ig2_renode.run(elf, run.line_events(), False, t_end, d, 240)
+    print("IG-2 lab dyno, K-52 at the dyno load, coil replaced by a dummy load; %.2f s" % t_end)
+    if res["timed_out"] or not res["ended"]:
+        print("!! the simulation did not finish (%s)" % ("wall-clock limit" if res["timed_out"] else "Renode stopped"))
+    print("-- unit console (time ms)")
+    for m in res["msgs"][:200]:
+        p = m.split(None, 2)
+        print("%10.3f  %s" % (float(p[1]) / 1e3, p[2] if len(p) > 2 else ""))
+    falls = [(t * 1e6, k) for t, k, _ in run.falls]
+    t11 = [t for t, k in falls if k == 11]
+    pulses, on = [], None
+    for t, lv in res["coil"]:
+        if lv and on is None:
+            on = t
+        elif not lv and on is not None:
+            pulses.append((on, t))
+            on = None
+    print("-- coil and timing, per step (angles from the dyno's crank encoder)")
+    bounds = [m[0] * 1e6 for m in marks] + [t_end * 1e6]
+    for i, (t0, cmd) in enumerate(marks):
+        a, b = t0 * 1e6, bounds[i + 1]
+        rows = []
+        for p_on, p_off in pulses:
+            if not a <= p_off < b:
+                continue
+            import bisect
+            j = bisect.bisect_left(t11, p_off)
+            th = run.theta(p_off / 1e6) % 360.0
+            if j >= 2:
+                rpm = 60e6 / (t11[j - 1] - t11[j - 2])
+                cmd_a = ig2_engine.advance(rpm)
+                rows.append((360.0 - th, cmd_a, p_off - p_on))
+            else:
+                rows.append((360.0 - th, None, p_off - p_on))
+        revs = sum(1 for x, y in zip(t11, t11[1:]) if a <= x < b)
+        r0 = ig2_engine.mean_rpm(prof, t0)
+        r1 = ig2_engine.mean_rpm(prof, b / 1e6)
+        print("step %d  %s %4.0f -> %4.0f rpm  %.3f-%.3f s  revolutions %d  sparks %d" % (
+            i + 1, cmd, r0, r1, t0, b / 1e6, revs, len(rows)))
+        if rows:
+            adv = [r[0] for r in rows]
+            err = [r[0] - r[1] for r in rows if r[1] is not None]
+            dw = [r[2] for r in rows]
+            print("        spark advance %.2f..%.2f deg BTDC" % (min(adv), max(adv)), end="")
+            if err:
+                print(", vs the timing map %+.2f..%+.2f deg (+ = early)" % (min(err), max(err)), end="")
+            print(", dwell %.0f..%.0f us" % (min(dw), max(dw)))
+    longest = max([p[1] - p[0] for p in pulses] + ([t_end * 1e6 - on] if on is not None else [0]))
+    print("longest coil on-time %.0f us%s" % (longest, "  (coil still on at the end)" if on is not None else ""))
+    for c in caps:
+        k1 = [i for i, (t, k) in enumerate(falls) if k == 1 and t >= c * 1e6]
+        if not k1 or k1[0] + 11 >= len(falls):
+            print("-- capture at %.3f s: no full revolution before the end" % c)
+            continue
+        i = k1[0]
+        iv = ["T%d-T%d %.1f" % (falls[i + n][1], falls[i + n + 1][1], falls[i + n + 1][0] - falls[i + n][0]) for n in range(11)]
+        print("-- capture from %.3f s, tooth intervals (us): %s" % (falls[i][0] / 1e6, ", ".join(iv)))
+
+
+if __name__ == "__main__":
+    main()

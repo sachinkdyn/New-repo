@@ -1,0 +1,44 @@
+IG-2 ignition module - engine and trigger wheel
+================================================
+
+Engine
+------
+K-52: 52 cc single-cylinder two-stroke (brush cutters, small generators). One spark per
+crank revolution. Angles in this document are crank degrees after top dead centre (ATDC),
+0-360; "x deg BTDC" is the angle 360 - x.
+
+Operating envelope (the IG-2 must meet its requirements over all of it):
+- Cranking: the starter turns the engine at 300-500 rpm. When it fires, it runs up to idle
+  at up to 4,000 rpm/s.
+- Running: 1,200 to 7,000 rpm.
+- Speed changes: up to 15,000 rpm/s when accelerating (up to 10,000 rpm/s below 2,000 rpm),
+  up to 8,000 rpm/s when decelerating. The rate of change builds up and dies away smoothly:
+  it takes at least 80 ms to go from steady speed to the full rate, and 80 ms back.
+- Stops: the engine can stop at any crank angle. A jammed tool stops it within one
+  revolution from running speed; the crank then stays still.
+- Power: the module can be powered (key on, or after a brown-out reset) while the crank
+  is already turning, at any speed in the envelope.
+
+Speed within a revolution
+-------------------------
+The crank does not turn at a steady speed within a revolution. It slows down while the
+piston compresses the charge, is slowest close to TDC, and speeds up again after it. The
+size of this swing depends on the speed (it is largest at low speed), on the load and on
+the engine temperature. In service the load and temperature vary all the time, and the
+swing on the engine can be up to 35 % larger or 30 % smaller than on the lab dyno at the
+same speed. The IG-2 has no load or temperature input.
+The lab dyno (see the prompt, lab-bench) holds the engine at one fixed load and temperature.
+
+Trigger wheel (12-1) and crank sensor
+--------------------------------------
+The flywheel carries a steel trigger wheel with 12 tooth positions at 30 deg pitch, one of
+them left out (the missing tooth). A Hall sensor reads it.
+- Teeth are numbered from the first tooth after the gap: tooth 1 .. tooth 11.
+- Leading edge of tooth k (k = 1..11) passes the sensor at 345 + 30*(k-1) deg ATDC, mod 360:
+    tooth 1 at 345 (15 BTDC), tooth 2 at 15, tooth 3 at 45, ... tooth 10 at 255,
+    tooth 11 at 285. The missing tooth position is 315.
+  So the gap runs from tooth 11 (285) to tooth 1 (345): 60 deg with no edge.
+- Each tooth is 15 deg wide.
+- Sensor output: open collector with pull-up. The line is LOW while a tooth is under the
+  sensor and HIGH otherwise: a FALLING edge marks the leading edge of a tooth.
+- The wheel is indexed so that tooth 1 lies at the base timing, 15 deg BTDC.
