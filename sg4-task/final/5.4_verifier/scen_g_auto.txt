@@ -1,6 +1,0 @@
-# auto-close held off by the beam
-500 BTN
-24000 EYE 1
-24400 EYE 0
-25000 EYE 1
-27000 EYE 0

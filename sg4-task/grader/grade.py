@@ -37,13 +37,28 @@ PRISTINE = {
 GRADED = ['src/gate.c']
 
 # check -> scenarios (file, virtual seconds); a check passes only if all its runs pass
+# Hidden rig scenarios: '<t_ms> <line>' rows. Each starts from power-on at the closed end.
+SCEN = {
+    'g_basic1': ['500 BTN', '3000 BTN', '5000 BTN', '7000 BTN', '7500 BTN', '10500 BTN', '11000 BTN'],
+    'g_auto': ['500 BTN', '12500 EYE 1', '13000 BTN', '13500 EYE 0', '24000 EYE 1', '24400 EYE 0', '25000 EYE 1', '27000 EYE 0'],
+    'd_ramp1': ['500 BTN', '4000 BTN', '6000 BTN', '7400 EYE 1', '7700 EYE 0'],
+    'd_ramp2': ['500 BTN', '4000 BTN', '6000 BTN', '7650 EYE 1', '7950 EYE 0'],
+    'd_ramp3': ['500 BTN', '4000 BTN', '6000 BTN', '6700 EYE 1', '7000 EYE 0'],
+    'd_coast1': ['500 BTN', '4000 BTN', '6000 BTN', '8500 BTN', '8550 EYE 1', '8900 EYE 0'],
+    'd_coast2': ['500 BTN', '4000 BTN', '6000 BTN', '8500 BTN', '9500 EYE 1', '9800 EYE 0'],
+    'd_heat': ['500 BTN', '4000 BTN', '6000 BTN', '8000 EYE 1', '8300 EYE 0', '11000 BTN', '12500 BTN', '14500 EYE 1', '14800 EYE 0'],
+    'd_count1': ['500 BTN', '4000 BTN', '6000 BTN', '7500 EYE 1', '7800 EYE 0', '10000 BTN', '11000 BTN', '12300 EYE 1', '12600 EYE 0', '15500 BTN'],
+    'd_count2': ['500 BTN', '4000 BTN', '6000 BTN', '7500 EYE 1', '7800 EYE 0', '18000 BTN', '19500 EYE 1', '19800 EYE 0'],
+}
+
+# check -> [(scenario, seconds of virtual time)]; a scenario listed twice runs once.
 CHECKS = {
-    'basic_operation': [('scen_g_basic1.txt', 30), ('scen_g_basic2.txt', 22)],
-    'auto_close': [('scen_g_auto.txt', 38)],
-    'beam_on_closing_ramp': [('scen_d_ramp1.txt', 21), ('scen_d_ramp2.txt', 21), ('scen_d_ramp3.txt', 20)],
-    'beam_while_coasting': [('scen_d_coast1.txt', 23), ('scen_d_coast2.txt', 24)],
-    'repeated_beam_breaks': [('scen_d_heat.txt', 42)],
-    'second_activation': [('scen_d_count1.txt', 29), ('scen_d_count2.txt', 28)],
+    'basic_operation': [('g_basic1', 15), ('g_auto', 38)],
+    'auto_close': [('g_auto', 38)],
+    'beam_on_closing_ramp': [('d_ramp1', 11), ('d_ramp2', 11.5), ('d_ramp3', 10.5)],
+    'beam_while_coasting': [('d_coast1', 12.5), ('d_coast2', 13.5)],
+    'repeated_beam_breaks': [('d_heat', 18)],
+    'second_activation': [('d_count1', 19.5), ('d_count2', 23)],
 }
 
 WEIGHT = {'beam_while_coasting': 2.0, 'repeated_beam_breaks': 2.0}
@@ -55,11 +70,27 @@ def write(path, checks, cat):
 
 
 WALL = {}
+BUILD_WALL = [0.0]
+
+
+def envinfo():
+    try:
+        aff = len(os.sched_getaffinity(0))
+    except Exception:  # noqa: BLE001
+        aff = -1
+    try:
+        cmax = open('/sys/fs/cgroup/cpu.max').read().strip()
+    except OSError:
+        cmax = '?'
+    return 'box: %s cpus, affinity %d, cpu.max %s' % (os.cpu_count(), aff, cmax)
 
 
 def run_one(elf, scen, run_s, tmp):
     log = os.path.join(tmp, scen + '.log')
     rlog = os.path.join(tmp, scen + '.renode.txt')
+    sfile = os.path.join(tmp, scen + '.txt')
+    with open(sfile, 'w') as fh:
+        fh.write('\n'.join(SCEN[scen]) + '\n')
     left = BUDGET_S - (time.time() - T0)
     if left < 20:
         return scen, ['not run: the grader time budget was used up (%d s elapsed)' % (time.time() - T0)]
@@ -69,7 +100,7 @@ def run_one(elf, scen, run_s, tmp):
     try:
         with open(rlog, 'w') as fh:
             subprocess.run([sys.executable, os.path.join(HERE, 'renode_run.py'), elf,
-                            os.path.join(HERE, scen), log, str(run_s)],
+                            sfile, log, str(run_s)],
                            env=env, timeout=wall + 15, stdout=fh, stderr=subprocess.STDOUT)
     except subprocess.TimeoutExpired:
         return scen, ['the run did not finish in %d s of wall-clock time' % wall]
@@ -155,13 +186,14 @@ def grade(app, out):
         ok, msg = False, 'west build did not finish in %d s' % BUILD_S
     except OSError as e:
         ok, msg = False, 'west could not run: %r' % e
-    print('build: %.0f s' % (time.time() - T0), flush=True)
+    BUILD_WALL[0] = time.time() - T0
+    print('build: %.0f s; %s' % (BUILD_WALL[0], envinfo()), flush=True)
     elf = os.path.join(bdir, 'zephyr', 'zephyr.elf')
     if not ok or not os.path.isfile(elf):
         write(out, {n: {'passed': False, 'weight': 1.0, 'note': 'build failed: ' + msg} for n in names},
               'build_failed')
         return
-    jobs = [(s, r) for n in names for s, r in CHECKS[n]]
+    jobs = list(dict.fromkeys((s, r) for n in names for s, r in CHECKS[n]))
     res = {}
     # One Renode at a time: it is multi-threaded, and two at once on 2 CPUs run ~10x slower.
     with cf.ThreadPoolExecutor(max_workers=1) as ex:
@@ -169,11 +201,14 @@ def grade(app, out):
             res[scen] = fails
     checks = {}
     for n in names:
-        bad = ['%s: %s' % (s[5:-4], f) for s, _ in CHECKS[n] for f in res[s][:2]]
+        bad = ['%s: %s' % (s, f) for s, _ in CHECKS[n] for f in res[s][:2]]
         took = ' [wall %s s]' % '/'.join('%.0f' % WALL.get(s, 0) for s, _ in CHECKS[n])
         checks[n] = {'passed': not bad, 'weight': WEIGHT.get(n, 1.0),
                      'note': ('; '.join(bad)[:540] if bad else 'all runs met the requirements') + took}
         print(n, 'PASS' if not bad else 'FAIL', checks[n]['note'])
+    first = names[0]
+    checks[first]['note'] = (checks[first]['note'] + ' [build %.0f s, total %.0f s; %s]'
+                             % (BUILD_WALL[0], time.time() - T0, envinfo()))[:780]
     write(out, checks, None if all(c['passed'] for c in checks.values()) else 'tests_failed')
     shutil.rmtree(tmp, ignore_errors=True)
 

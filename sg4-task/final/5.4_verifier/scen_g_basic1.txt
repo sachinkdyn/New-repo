@@ -1,7 +1,0 @@
-# open, close, stop at cruise, reopen, stop on the ramp, reverse to close
-500 BTN
-13000 BTN
-16000 BTN
-19000 BTN
-21000 BTN
-21500 BTN
