@@ -1,69 +1,29 @@
-# IG-2 ignition on a 12-1 wheel: reference notes (not shown to the model)
+Idea: the spark must land within 1 deg on a crank that slows and speeds up inside every revolution by an amount that changes with load and temperature the firmware cannot see, so the gap must be predicted from the revolution in progress (not a dyno calibration), on microsecond timers, with the coil limit and tooth count kept safe against a stalled crank and spark interference.
 
-**Idea:** Fire a spark to within 1 deg on a crank that slows and speeds up inside every revolution, by an amount that changes with load and temperature the firmware cannot see. Get there by predicting the 60 deg gap from what the current revolution shows, not from a dyno calibration. Run the timers at microsecond resolution. Keep the coil limit and the tooth count safe against a stalled crank and spark interference.
+1. Copy the project to /home/engineer/ig2 and read the two documents. Create a rev A image and identify the position of each tooth on the wheel (tooth separation = 30°). Note tooth 1 is at 345° ATDC. There is a gap of 60° between teeth 11 and 1. Note also that each wheel tooth is identified by a 'fall' on the crank signal – the spark occurs on the 'fall' of the coil signal – once per engine revolution.
+2. From the teeth positions determine where the 60° gap occurs. Confirm that the next gap occurs 11 teeth later. Having synced to the wheel, count teeth to confirm the tooth separations.
+3. You will then determine n from the time interval between the last two tooth 11 'falls'. Read off from the timing map the required spark advance (A). Spark at 360-A degrees ATDC (within the gap).
+4. If you connect the unit to a dyno and record data you will see that the gap becomes much longer than 2x tooth intervals (as the engine slows towards TDC). Simply extending the last two teeth times to estimate when to spark will therefore result in sparking too early!
+5. The rate at which the engine slows will differ by +35%/-30% (depending on load and temperature – see engine documentation). As we do not know what load the unit will experience in service, any adjustments made to compensate for this on the dyno will not be applicable when the unit is in service.
+6. To allow for differing engine operating conditions, determine the ratio of the size of the gap to the tooth period at each tooth 1. Extend this trend using data from prior teeth to calculate when to spark.
+7. Make sure that you can accurately measure when to spark. At 7000 rpm you will have around 24us per degree. With the default 10kHz kernel tick rate your k_timer may be out by 100us. Either increase the kernel tick rate (for example to 1MHz) or use a hardware timer.
+8. Use the calculated spark time to calculate when the dwell must start (dwell ~3.2ms, within 2.5-4.0ms). Update this on every tooth pass to ensure that dwell commences at the correct time.
+9. If the spark is due after tooth 1, still spark at tooth 1!
+10. Ensure that the coil is turned off less than 4ms after initiating any dwell – to prevent the coil remaining on if the engine subsequently halts.
+11. Note that after each spark the crank signal will be pulled low for 8-15us. Therefore, disregard any signal edges occurring shortly after a spark (unless the signal remains low for longer than this) to avoid erroneously recognising further 'teeth'.
+12. Start-up with the crank rotating. The system should delay until it has recognised tooth 11 twice before sparking. Initial sparks should be given full dwell duration.
+13. Test operation of the system on a dynamometer at a range of speeds (including increasing and decreasing speeds). Confirm that spark advance error remains under 1°. Also check that dwell times remain in the 2.5 to 4.0ms range. Allow extra room within these ranges to allow for differing loads (not seen on the dynamometer) and for spark related noise.
+14. Provide src/ and prj.conf files. Store all build results in the build/ directory.
 
-## What the model sees and what it does not
-- It sees two documents with the operating envelope, the wheel, the pins, the dwell limits, the map, and the scope note on spark interference, plus the prompt.
-- It gets a hidden lab dyno (`lab-bench`), which runs only at load 1.0, ramps at most 2,000 rpm/s, and has no interference. On a run it prints the advance error, the dwell and one revolution of tooth intervals.
-- It does not see the grader's engine model, so it cannot replay the plant. The agent runs as root in this box, so it can read the lab's files: they hold no formula, only a calibration table of crank speed against speed and angle at the dyno's single operating point, and no spark interference. Everything readable there is what lab-bench already shows; the loads, transients and interference of the hidden runs exist only in the grader. The in-revolution swing is only described in words: up to 35 % larger or 30 % smaller than on the dyno, and the IG-2 has no load input.
-- A predictor calibrated on the dyno therefore passes on the dyno and fails in service. The design has to adapt from the revolution in progress.
-
-## The hidden runs (one point each, all four rules over the whole run)
-Loads 0.7 to 1.35; the dyno runs at 1.0. Every run powers the unit with the crank at a different angle.
-
-| Run | Conditions | Rule mostly at stake |
-|---|---|---|
-| crank_start | 0 → 450 rpm crank, start, run-up to 1,500 rpm | R1 at cranking (largest swing), R2 on the first sparks, R4 start-up |
-| idle_1500 | 1,500 rpm, load 1.3 (swing larger than on the dyno) | R1 |
-| mid_3200 | 3,200 rpm, load 0.8 | R1 (timer resolution) |
-| high_6800 | 6,800 rpm, load 1.2 | R1 (timer resolution) |
-| snap_2000_7000 | 2,000 → 7,000 rpm at 15,000 rpm/s, load 1.35 | R1 under acceleration |
-| snap_1300_5000 | 1,300 → 5,000 rpm at 10,000 rpm/s, load 1.35 | R1 under acceleration at low rpm |
-| decel_7000_1500 | 7,000 → 1,500 rpm at 8,000 rpm/s, load 0.7 | R1 under deceleration |
-| stall | 1,500 rpm, jammed: stops inside one revolution during a dwell | R3 (coil never on > 4.0 ms) |
-| emi_2600 | 2,600 rpm with spark interference on PC8 | R4 / R1 (interference pulse in the gap) |
-| emi_snap | 2,000 → 6,000 rpm with interference | R4 / R1 under acceleration with interference |
-
-Rules:
-- R1: angle within 1.0 deg.
-- R2: dwell between 2.5 and 4.0 ms.
-- R3: the coil is never on for more than 4.0 ms.
-- R4: no spark before the second tooth 11; at most one spark per tooth-11 to tooth-11 interval; exactly one per interval from the 6th tooth 1 on.
-
-All four rules are stated word for word in the prompt. The envelope, including jerk-limited speed changes and stops within one revolution, is in the engine document. The interference figures are in the board document.
-
-## Requirements table
-
-| Requirement (PROMPT.md) | Scored by | Wrong answer that breaks it | Score |
+Requirements table (10 hidden runs, 1 point each; a run passes only if all four rules hold over the whole run):
+| Requirement (prompt) | Checks that score it | Wrong answer that breaks only it | Score |
 |---|---|---|---|
-| R1 timing, at every speed (kernel timer resolution) | mid_3200, high_6800, snap_*, decel, emi_snap | naive_a: k_timer at the default 10 kHz tick (up to 100 us late = up to 4 deg at 6,800 rpm) | 0.40 |
-| R1 timing across the gap (compression slow-down) | all runs | naive_b: linear extrapolation from the last tooth interval | 0.10 |
-| R1 timing at loads other than the dyno's | crank_start, idle_1500, snap_1300_5000, decel_7000_1500 | naive_c: gap correction measured on the dyno (table against rpm at load 1.0) | 0.60 |
-| R4 sparks per revolution / R1 with spark interference | emi_2600, emi_snap | naive_d: no interference filter on PC8 | 0.80 |
-| R3 coil limit when the crank stops | stall | naive_e: no coil-on guard | 0.90 |
-| R2 dwell | covered in every run (first sparks after power-up, accelerations) | none of the wrong answers breaks only this | |
+| R1 timing within 1 deg at every speed (timer resolution) | mid_3200, high_6800, snap_2000_7000, snap_1300_5000, decel_7000_1500, emi_snap | naive_a: reference with the default 10 kHz kernel tick (k_timer up to 100 us late) | 0.40 |
+| R1 timing across the gap (compression slow-down) | every run except high_6800 | naive_b: spark extrapolated linearly from the last tooth interval | 0.10 |
+| R1 timing at loads/temperatures other than the dyno's | crank_start, idle_1500, snap_1300_5000, decel_7000_1500 | naive_c: gap correction table measured on the dyno at its one load | 0.60 |
+| R4 one spark per revolution / R1 with spark interference on PC8 | emi_2600, emi_snap | naive_d: reference without the interference filter | 0.80 |
+| R3 coil never on > 4.0 ms when the crank stops | stall | naive_e: reference without the coil-on guard | 0.90 |
+| R2 dwell 2.5-4.0 ms | checked in every run | (no single wrong answer) | |
+Reference (gold): 1.00, worst angle -0.47..+0.51 deg, dwell 3.0-3.4 ms. Starter (rev A): 0.00.
 
-## Wrong answers (each fails only the runs named)
-- **naive_a: the change a competent engineer makes first.** This is the reference design with `CONFIG_SYS_CLOCK_TICKS_PER_SEC` left at 10,000. It fails mid_3200, high_6800, snap_2000_7000, snap_1300_5000, decel_7000_1500 and emi_snap, with worst errors of 1.1 to 2.8 deg. It passes crank_start (+0.84), idle_1500, stall and emi_2600 (+0.88): at low speed 100 us is less than 1 deg. **Score 0.40.**
-- **naive_b: the most likely shortcut.** It extrapolates the spark linearly from the T10→T11 interval: gap = 2 × that interval. It fires early everywhere the crank slows over the gap, by up to 11.6 deg at cranking. It fails every run except high_6800. **Score 0.10.**
-- **naive_c: calibrated on the lab dyno.** The gap/tooth ratio is taken from a table against rpm that the dyno's capture gives at load 1.0. It fails crank_start (+6.95), idle_1500 (+1.27, load 1.3), snap_1300_5000 (+1.84) and decel_7000_1500 (−1.58, load 0.7). **Score 0.60.**
-- **naive_d: ignores the scope note.** This is the reference without the interference filter. The 12 us pulse that falls in the gap is counted as a tooth, so sync is lost and sparks land at the missing-tooth position. It fails emi_2600 and emi_snap. **Score 0.80.**
-- **naive_e: no coil-on guard.** This is the reference without the 3.95 ms limit timer. When the crank stops during a dwell, the coil stays on until the end of the run. It fails stall only. **Score 0.90.**
-- **Starter (rev A single-pulse firmware):** 0.00.
-
-## The reference (gold)
-- It tracks teeth from the gap: two gaps 11 teeth apart before it fires. While in sync it counts teeth and checks the gap loosely.
-- The speed comes from the T11 → T11 time, and the angle from the map.
-- **Gap prediction.** At T1 it learns how much slower the gap was than T10→T11, as ratio_gap, and the curvature T10→T11 / T9→T10, as ratio_curv. At T11 it scales the learned gap ratio by (curvature now / curvature then)². That gives the time from T11 to the spark. It follows load, temperature and acceleration because it uses only the revolution in progress.
-- **Dwell.** It is planned on every tooth from the predicted spark time: 3.2 ms (3.25 ms when the spark sits on T1). If the spark time falls after T1, the spark is fired at T1.
-- **Timers.** Kernel tick 1 MHz, so k_timer lands within 1 us. The coil guard is 3.95 ms. EMI: an edge within 50 us after a spark is accepted only if PC8 is still low 25 us later.
-- Measured worst case over the ten runs: −0.47 to +0.51 deg, dwell 3.0 to 3.4 ms. **Score 1.00.**
-
-## Grading notes
-- The grader builds `src/*` and `prj.conf` with its own `CMakeLists.txt` (it compiles every `src/*.c`) and `app.overlay`. It runs the ten runs one at a time on Renode 1.17, with the board loaded without its SVD (no network) and a 10 ms quantum.
-- Crank edges are injected at exact microsecond times through `ScheduleAction`. Coil edges are stamped in virtual time. Repeat grades give identical notes, with or without load.
-- Judge: every spark is compared with the true crank angle of the engine model at the instant PC0 falls.
-- Timing on this machine:
-  - one grade takes about 55 s;
-  - 6 grades at once, pinned to 2 CPUs, take about 285 s each.
-- grade.py stops starting runs after 760 s. Every error (no answer, build, Renode, timeout) goes into the check notes.
+Note for the reviewer on agent_user: this pre-created environment runs the agent as root (not editable in the builder), so it can read /opt/lab. The lab files therefore hold no engine formula: only a calibration table of crank speed at the dyno's single operating point, and no spark interference. Everything readable there is what lab-bench already shows. The loads (0.7-1.35), transients, interference and the ten runs exist only in the verifier, which is not in the agent's box.
