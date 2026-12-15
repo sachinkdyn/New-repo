@@ -20,7 +20,7 @@ Brief: Firmware on simulated boards: Zephyr RTOS on Renode. Box settings mat bad
 Agar builder `lab/run` ka executable bit hata de aur lab-bench na chale, mujhe batao. `run` ek Python script hai, aur uski pehli line `#!/usr/bin/env python3` hai.
 
 ## Lab files (root agent)
-Box mein model `root` ban kar chalta hai, isliye wo `/opt/lab` padh sakta hai. Isliye lab ki files mein sirf dyno ka ek operating point hai: load ka koi term nahi, spark noise ka koi code nahi. Hidden runs, load ki range aur noise ke exact numbers sirf grader (`verifier/`) mein hain, jo model ke box mein aate hi nahi. Support se `agent_user` ko `engineer` karwana phir bhi achha rahega.
+Box mein model `root` ban kar chalta hai, isliye wo `/opt/lab` padh sakta hai. Isliye lab ki files mein engine ka koi formula nahi hai, sirf dyno ke ek operating point ki calibration table hai (speed aur crank angle ke hisaab se crank ki speed). Load ka koi term nahi, spark noise ka koi code nahi. Hidden runs, load ki range aur noise ke exact numbers sirf grader (`verifier/`) mein hain, jo model ke box mein aate hi nahi. Support se `agent_user` ko `engineer` karwana phir bhi achha rahega.
 
 ## Grader kit README ke baare mein
 - `report.py` kit wali file hi hai, bina kisi badlaav ke. Ise kit se dobara copy karke bhi upload kar sakte ho.
