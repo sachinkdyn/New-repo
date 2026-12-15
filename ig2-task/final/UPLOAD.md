@@ -19,6 +19,11 @@ Brief: Firmware on simulated boards: Zephyr RTOS on Renode. Box settings mat bad
 
 Agar builder `lab/run` ka executable bit hata de aur lab-bench na chale, mujhe batao. `run` ek Python script hai, aur uski pehli line `#!/usr/bin/env python3` hai.
 
+## Grader kit README ke baare mein
+- `report.py` kit wali file hi hai, bina kisi badlaav ke. Ise kit se dobara copy karke bhi upload kar sakte ho.
+- README answer ke liye `/app/<project>/` kehta hai, par is box mein model `/app` mein likh nahi sakta (SG-4 mein yahi hua tha). Isliye Correct answer screen par `/home/engineer/ig2/` hi likhna. Grader answer ko `/app` mein bhi dhoondhta hai, toh koi bhi path chalega.
+- `report.py` har note ke sirf pehle 600 characters rakhta hai. grade.py ke notes ab isi limit ke andar likhe jaate hain, aur har run ka time note ke end mein rehta hai.
+
 ## Expected scores
 Ye scores is machine par asli grader se measure kiye: `report.py` → `grade.py`, Zephyr 4.4.2, Renode 1.17.
 

@@ -25,6 +25,9 @@ RUN_WALL_S = 150
 BUDGET_S = int(os.environ.get('IG2_BUDGET_S', '760'))
 T0 = time.time()
 
+# report.py keeps the first 600 characters of each note: keep what matters inside them.
+NOTE_MAX = 600
+
 PRISTINE = {'CMakeLists.txt': 'pristine_CMakeLists.txt', 'app.overlay': 'pristine_app.overlay'}
 
 
@@ -69,7 +72,7 @@ def find_project(app):
 
 
 def checks_all(names, note, weight=1.0):
-    return {n: {'passed': False, 'weight': weight, 'note': note[:780]} for n in names}
+    return {n: {'passed': False, 'weight': weight, 'note': note[:NOTE_MAX]} for n in names}
 
 
 def main():
@@ -158,19 +161,19 @@ def grade(app, out, scenarios):
         took = ' [model %.0f s, wall %.0f s]' % (t2 - t1, t3 - t2)
         if res.get('error', '').startswith('Renode could not start'):
             broken += 1
-            checks[n] = {'passed': False, 'weight': 1.0, 'note': (res['error'] + took)[:780]}
+            checks[n] = {'passed': False, 'weight': 1.0, 'note': res['error'][:NOTE_MAX - len(took)] + took}
         elif res['timed_out'] or not res['ended']:
             what = ('the run did not finish in %d s of wall-clock time' % wall) if res['timed_out'] \
                 else 'the simulated run did not complete'
-            checks[n] = {'passed': False, 'weight': 1.0, 'note': (what + ': ' + res['error'] + took)[:780]}
+            checks[n] = {'passed': False, 'weight': 1.0, 'note': (what + ': ' + res['error'])[:NOTE_MAX - len(took)] + took}
         else:
             ok, summ, fails = ig2_judge.judge(run, res['coil'], run.t_end * 1e6)
             note = summ if ok else '; '.join(fails[:3]) + ' | ' + summ
-            checks[n] = {'passed': ok, 'weight': 1.0, 'note': (note[:700] + took)}
+            checks[n] = {'passed': ok, 'weight': 1.0, 'note': note[:NOTE_MAX - 130 - len(took)] + took}
         print('%-16s %s %s' % (n, 'PASS' if checks[n]['passed'] else 'FAIL', checks[n]['note']), flush=True)
     first = names[0]
-    checks[first]['note'] = (checks[first]['note'] + ' [build %.0f s, total %.0f s; %s]'
-                             % (build_wall, time.time() - T0, envinfo()))[:780]
+    info = '[build %.0f s, total %.0f s; %s] ' % (build_wall, time.time() - T0, envinfo())
+    checks[first]['note'] = (info + checks[first]['note'])[:NOTE_MAX]
     if broken == len(names):
         cat = 'not_measured'
     else:
