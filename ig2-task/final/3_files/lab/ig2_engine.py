@@ -1,4 +1,4 @@
-"""Crank model of the IG-2 bench: piecewise-linear mean speed, compression ripple, 12-1 wheel, Hall line."""
+"""Crank model of the lab dyno (its one fixed operating point): mean speed, speed swing within a revolution, 12-1 wheel, Hall line."""
 import bisect
 import math
 
@@ -9,8 +9,8 @@ DT = 5e-6
 SAMPLE = 2
 
 
-def ripple(rpm, load=1.0):
-    return load * (0.35 if rpm <= 180.0 / 0.35 else 180.0 / rpm)
+def ripple(rpm):
+    return 0.35 if rpm <= 180.0 / 0.35 else 180.0 / rpm
 
 
 def mean_rpm(prof, t):
@@ -29,13 +29,13 @@ class Profile(list):
         self.ts = [p[0] for p in pts]
 
 
-def omega(prof, t, th, load):
+def omega(prof, t, th):
     r = mean_rpm(prof, t)
-    return r * 6.0 * (1.0 - ripple(r, load) * math.cos(math.radians(th)))
+    return r * 6.0 * (1.0 - ripple(r) * math.cos(math.radians(th)))
 
 
 class Run:
-    def __init__(self, prof, theta0, load=1.0):
+    def __init__(self, prof, theta0):
         prof = Profile(prof)
         self.prof = prof
         self.t_end = prof[-1][0]
@@ -45,8 +45,8 @@ class Run:
         marks = sorted([(a, 0, k + 1) for k, a in enumerate(TEETH)] + [((a + TOOTH_W) % 360.0, 1, k + 1) for k, a in enumerate(TEETH)])
         n = 0
         while t < self.t_end:
-            w1 = omega(prof, t, th, load)
-            w2 = omega(prof, t + DT / 2, th + w1 * DT / 2, load)
+            w1 = omega(prof, t, th)
+            w2 = omega(prof, t + DT / 2, th + w1 * DT / 2)
             th2 = th + w2 * DT
             if th2 > th:
                 for a, lv, k in marks:

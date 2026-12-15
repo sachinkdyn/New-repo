@@ -1,12 +1,9 @@
-"""Run one IG-2 firmware image on Renode (nucleo_f767zi) against one crank-line event list.
-The Hall line is PC8; the coil driver input is PC0. Every coil edge is logged with its virtual time.
-With emi on, every coil falling edge pulls the crank line low for EMI_LEN_US, EMI_DELAY_US after it."""
+"""Run one IG-2 firmware image on Renode (nucleo_f767zi) against one crank-line event list (lab dyno).
+The Hall line is PC8; the coil driver input is PC0 (a dummy load on the dyno). Every coil edge is logged with its virtual time."""
 import os
 import shutil
 import subprocess
 
-EMI_DELAY_US = 4.0
-EMI_LEN_US = 12.0
 QUANTUM = os.environ.get("IG2_QUANTUM", "0.01")
 
 
@@ -62,11 +59,10 @@ ev = []
 for _l in open(r"%(ev)s"):
     _p = _l.split()
     ev.append((float(_p[0]), int(_p[1])))
-EMI = %(emi)d
-st = {"i": 1, "tooth": ev[0][1], "glitch": 0}
+st = {"i": 1, "tooth": ev[0][1]}
 def now(): return m.ElapsedVirtualTime.TimeElapsed.TotalMicroseconds
 def apply():
-    port.OnGPIO(8, bool(st["tooth"] and not st["glitch"]))
+    port.OnGPIO(8, bool(st["tooth"]))
 def step(ts):
     i = st["i"]
     st["tooth"] = ev[i][1]
@@ -76,17 +72,10 @@ def step(ts):
         d = ev[st["i"]][0] - now()
         if d < 0.001: d = 0.001
         m.ScheduleAction(TimeInterval.FromMicroseconds(d), System.Action[TimeInterval](step))
-def g_on(ts):
-    st["glitch"] = 1; apply()
-def g_off(ts):
-    st["glitch"] = 0; apply()
 _th = m["sysbus.cpu"].TimeHandle
 def cnow(): return _th.TotalElapsedTime.TotalMicroseconds
 def coil(led, s):
     log.write("C %%.3f %%d %%.3f\n" %% (now(), 1 if s else 0, cnow()))
-    if EMI and not s:
-        m.ScheduleAction(TimeInterval.FromMicroseconds(%(gd)f), System.Action[TimeInterval](g_on))
-        m.ScheduleAction(TimeInterval.FromMicroseconds(%(gd)f + %(gl)f), System.Action[TimeInterval](g_off))
 m["sysbus.gpioPortC.ig2_coil"].StateChanged += coil
 buf = []
 def ch(c):
@@ -109,7 +98,7 @@ def write_events(path, events):
             f.write("%.3f %d\n" % (t, lv))
 
 
-def run(elf, events, emi, seconds, workdir, wall_s):
+def run(elf, events, seconds, workdir, wall_s):
     os.makedirs(workdir, exist_ok=True)
     evp = os.path.join(workdir, "events.txt")
     logp = os.path.join(workdir, "run.log")
@@ -117,7 +106,7 @@ def run(elf, events, emi, seconds, workdir, wall_s):
     repl = os.path.join(workdir, "ig2.repl")
     open(repl, "w").write(REPL)
     hook = os.path.join(workdir, "hook.py")
-    open(hook, "w").write(HOOK % {"log": logp, "ev": evp, "emi": 1 if emi else 0, "gd": EMI_DELAY_US, "gl": EMI_LEN_US})
+    open(hook, "w").write(HOOK % {"log": logp, "ev": evp})
     resc = os.path.join(workdir, "run.resc")
     open(resc, "w").write("\n".join([
         "mach create \"ig2\"",

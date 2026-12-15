@@ -5,7 +5,7 @@
 ## What the model sees and what it does not
 - It sees two documents with the operating envelope, the wheel, the pins, the dwell limits, the map, and the scope note on spark interference, plus the prompt.
 - It gets a hidden lab dyno (`lab-bench`), which runs only at load 1.0, ramps at most 2,000 rpm/s, and has no interference. On a run it prints the advance error, the dwell and one revolution of tooth intervals.
-- It does not see the engine model (`ig2_engine.py`), so it cannot replay the plant. The in-revolution swing is only described in words: up to 35 % larger or 30 % smaller than on the dyno, and the IG-2 has no load input.
+- It does not see the grader's engine model, so it cannot replay the plant. The lab's own files hold only the dyno's single operating point (no load term, no spark interference); everything a root user could read there is what lab-bench already shows. The in-revolution swing is only described in words: up to 35 % larger or 30 % smaller than on the dyno, and the IG-2 has no load input.
 - A predictor calibrated on the dyno therefore passes on the dyno and fails in service. The design has to adapt from the revolution in progress.
 
 ## The hidden runs (one point each, all four rules over the whole run)

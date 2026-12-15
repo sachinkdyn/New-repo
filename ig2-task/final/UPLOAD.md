@@ -19,6 +19,9 @@ Brief: Firmware on simulated boards: Zephyr RTOS on Renode. Box settings mat bad
 
 Agar builder `lab/run` ka executable bit hata de aur lab-bench na chale, mujhe batao. `run` ek Python script hai, aur uski pehli line `#!/usr/bin/env python3` hai.
 
+## Lab files (root agent)
+Box mein model `root` ban kar chalta hai, isliye wo `/opt/lab` padh sakta hai. Isliye lab ki files mein sirf dyno ka ek operating point hai: load ka koi term nahi, spark noise ka koi code nahi. Hidden runs, load ki range aur noise ke exact numbers sirf grader (`verifier/`) mein hain, jo model ke box mein aate hi nahi. Support se `agent_user` ko `engineer` karwana phir bhi achha rahega.
+
 ## Grader kit README ke baare mein
 - `report.py` kit wali file hi hai, bina kisi badlaav ke. Ise kit se dobara copy karke bhi upload kar sakte ho.
 - README answer ke liye `/app/<project>/` kehta hai, par is box mein model `/app` mein likh nahi sakta (SG-4 mein yahi hua tha). Isliye Correct answer screen par `/home/engineer/ig2/` hi likhna. Grader answer ko `/app` mein bhi dhoondhta hai, toh koi bhi path chalega.

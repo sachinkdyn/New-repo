@@ -94,9 +94,9 @@ def main():
         usage("no such file: %s" % elf)
     text = open(sys.argv[2]).read() if len(sys.argv) > 2 else DEFAULT
     prof, marks, caps, t_end = parse(text)
-    run = ig2_engine.Run(prof, 77.0, 1.0)
+    run = ig2_engine.Run(prof, 77.0)
     d = tempfile.mkdtemp(prefix="ig2lab-")
-    res = ig2_renode.run(elf, run.line_events(), False, t_end, d, 240)
+    res = ig2_renode.run(elf, run.line_events(), t_end, d, 240)
     print("IG-2 lab dyno, K-52 at the dyno load, coil replaced by a dummy load; %.2f s" % t_end)
     if res["timed_out"] or not res["ended"]:
         print("!! the simulation did not finish (%s)" % ("wall-clock limit" if res["timed_out"] else "Renode stopped"))
