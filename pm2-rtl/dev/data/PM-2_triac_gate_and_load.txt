@@ -1,0 +1,47 @@
+PM-2 phase controller - controller, triac, gate drive and loads
+================================================================
+
+Controller
+----------
+The phase controller is the block pm2_phase in the PM-2's small FPGA, clocked from the board's
+1 MHz oscillator (clk: one clock = 1 us, always running). Its pins, fixed by the PM-2 board:
+- zc_in    : zero-cross detector (input, see the supply document). Asynchronous to clk.
+- sense_in : triac voltage sense (input, below). Asynchronous to clk.
+- gate     : triac gate driver (output). 1 = gate current flows. Must be 0 whenever no gate
+             pulse is wanted.
+- rst_n    : power-on / supervisor reset, active low, asynchronous: it can fall or rise at any
+             time, not only at a clock edge.
+- cmd_valid, cmd_angle[7:0] : from the speed-board interface elsewhere in the FPGA (synchronous
+             to clk). cmd_valid is high for one clock when the tool's speed board sends a new
+             angle, and cmd_angle then holds it: a whole number of degrees from 20 to 160. Two
+             commands can come on consecutive clocks.
+
+Triac (BTA16-600)
+-----------------
+- The triac turns on when gate current flows while it blocks a voltage. Once on, it conducts
+  until the load current falls to zero, whatever the gate does; then it blocks again.
+- A gate pulse while the triac already conducts does nothing.
+- A gate pulse must last at least 30 us for the triac to latch.
+
+Gate supply
+-----------
+The gate driver runs from a capacitive dropper. Its reservoir holds enough for at most 300 us of
+gate current in total in each half-cycle of the line; more than that and the 5 V rail sags and
+resets the controller in service. (Rev A's 500 us pulse dates from the heater board, whose gate
+driver had a transformer supply.)
+
+Loads
+-----
+- Heaters (the PM-2's first application): resistive, the current is in phase with the voltage
+  and falls to zero at each voltage zero.
+- Universal-motor tools (the new range: polishers, mixers, routers): the current lags the voltage
+  by 0 to 65 deg, depending on the motor, its speed and its load, and it changes as the tool
+  works. While the current lags, the triac keeps conducting after the voltage zero, until the
+  current reaches zero.
+
+Triac voltage sense (sense_in)
+------------------------------
+An optocoupler across the triac (MT1-MT2). sense_in is LOW while the triac blocks more than 20 V,
+in either direction. sense_in is HIGH while the voltage across the triac is below 20 V: while the
+triac conducts, while the line voltage is within +-20 V of zero, and while the supply is
+interrupted.

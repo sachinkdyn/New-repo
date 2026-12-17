@@ -1,0 +1,37 @@
+{
+ "dut": [
+  "/app/data/design.v"
+ ],
+ "module": "pm2_phase",
+ "must": [
+  "reset_async",
+  "no_cmd_quiet"
+ ],
+ "benches": [
+  {
+   "name": "pm2_line",
+   "files": [
+    "tb_hidden.sv"
+   ],
+   "top": "tb_hidden",
+   "params": {},
+   "tb_params": {},
+   "checks": [
+    "reset_async",
+    "no_cmd_quiet",
+    "t_heater_50",
+    "t_site_63",
+    "t_generator",
+    "t_motor_late",
+    "t_motor_steps",
+    "t_transfer_heater",
+    "t_transfer_motor",
+    "t_combined_60",
+    "t_angle_latch",
+    "one_per_half",
+    "gate_drive",
+    "absent_quiet"
+   ]
+  }
+ ]
+}

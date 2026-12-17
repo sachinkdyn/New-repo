@@ -1,0 +1,34 @@
+PM-2 phase controller - supply and zero-cross detector (zc_in)
+==============================================================
+
+Supply envelope (the PM-2 must meet its requirements over all of it)
+--------------------------------------------------------------------
+- Voltage: 207 to 253 V rms, sine.
+- Frequency: 50 Hz or 60 Hz units; on generator sets anywhere from 47 to 63 Hz, and it can
+  change by up to 2 Hz/s while the set picks up or drops load.
+- Interruptions: on sites with a standby generator the transfer switch interrupts the supply
+  for 20 to 200 ms. While it is interrupted the line voltage is zero. It comes back at any
+  point of its cycle: the new supply is not in phase with the old one.
+
+Zero-cross detector (zc_in)
+---------------------------
+The line drives an H11AA1 optocoupler (two LEDs in anti-parallel) through 2 x 47 kOhm. Its
+transistor pulls the zc_in net low while either LED conducts; a pull-up holds it high otherwise.
+The net reaches the controller through a Schmitt buffer; it is not synchronous to clk.
+- zc_in is HIGH while the line voltage lies between -Vn and +Vp, and LOW outside that band.
+  So zc_in shows one high pulse around every zero crossing of the line voltage.
+- Vp is the threshold of the LED that conducts on positive half-cycles, Vn the one on negative
+  half-cycles. The two LEDs of one H11AA1 are not matched: Vp and Vn are each somewhere between
+  35 V and 65 V, they are not equal on most parts, and they differ from unit to unit. The PM-2
+  has no way to measure them other than through zc_in. (Rev A was qualified on heaters, where
+  a turn-on a few degrees off does not matter.)
+- zc_in is also HIGH for as long as the supply is interrupted.
+
+Interference on site (field reports from two generator-fed workshops; not seen on the lab rig)
+-----------------------------------------------------------------------------------------------
+Summary of the service engineers' scope readings, zc_in and gate:
+- When the triac turns on while the line voltage is still low (within about 30 deg of a zero
+  crossing), the supply notch can drop the H11AA1 input under its threshold for a moment:
+  zc_in shows a HIGH pulse 10 to 30 us long, starting 1 to 4 us after the turn-on.
+- Nothing else couples into zc_in.
+The lab rig's supply is stiff: there is no such pulse on the rig.
