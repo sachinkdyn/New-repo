@@ -1,0 +1,39 @@
+PM-2 phase controller - board, triac, gate drive and loads
+===========================================================
+
+MCU board: nucleo_f767zi (STM32F767, 216 MHz). The pins are set in app.overlay (zephyr,user
+node), which the PM-2 hardware fixes:
+- zc-gpios    = PC8: zero-cross detector (input, see the supply document).
+- sense-gpios = PC9: triac voltage sense (input, below).
+- gate-gpios  = PC0: triac gate driver (output). HIGH = gate current flows. Low at reset, and
+                must be low whenever no gate pulse is wanted.
+The console (USART3, 115200 baud) carries the angle commands from the tool's speed board.
+
+Triac (BTA16-600)
+-----------------
+- The triac turns on when gate current flows while it blocks a voltage. Once on, it conducts
+  until the load current falls to zero, whatever the gate does; then it blocks again.
+- A gate pulse while the triac already conducts does nothing.
+- A gate pulse must last at least 30 us for the triac to latch.
+
+Gate supply
+-----------
+The gate driver runs from a capacitive dropper. Its reservoir holds enough for at most 300 us of
+gate current in total in each half-cycle of the line; more than that and the 5 V rail sags and
+resets the MCU in service.
+
+Loads
+-----
+- Heaters (the PM-2's first application): resistive, the current is in phase with the voltage
+  and falls to zero at each voltage zero.
+- Universal-motor tools (the new range: polishers, mixers, routers): the current lags the voltage
+  by 0 to 65 deg, depending on the motor, its speed and its load, and it changes as the tool
+  works. While the current lags, the triac keeps conducting after the voltage zero, until the
+  current reaches zero.
+
+Triac voltage sense (PC9)
+-------------------------
+An optocoupler across the triac (MT1-MT2). PC9 is LOW while the triac blocks more than 20 V,
+in either direction. PC9 is HIGH while the voltage across the triac is below 20 V: while the
+triac conducts, while the line voltage is within +-20 V of zero, and while the supply is
+interrupted.

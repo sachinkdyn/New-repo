@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""PM-2 lab rig: lab-bench <zephyr.elf> [procedure.txt]
+
+Flashes the unit (nucleo_f767zi on Renode), runs the procedure on the rig and prints the unit's
+console and what the rig's instruments measured. The rig has a stiff 230 V / 50 Hz supply behind a
+contactor and a 2 kW heater as the load."""
+import bisect
+import os
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import pm2_lab_plant  # noqa: E402
+import pm2_lab_renode  # noqa: E402
+
+DEFAULT = """angle 90
+run 200
+angle 30
+run 200
+scope
+"""
+MAX_MS = 3000.0
+RIG = {"f": [(0, 50.0)], "vrms": 230.0, "vp": 48.0, "vn": 53.0, "phase0": 37.0}
+
+
+def usage(msg):
+    print("lab-bench: " + msg)
+    print(__doc__)
+    print("""Procedure: one step per line, '#' starts a comment.
+  angle <deg>   send the command 'A <deg>' to the unit's console (deg 20..160)
+  run <ms>      let the rig run for <ms> milliseconds (1..3000)
+  drop <ms>     open the supply contactor for <ms> milliseconds (20..500), then close it
+  scope         record the zero-cross line (PC8) and the line voltage over the next 40 ms
+The unit is powered at t = 0 with the supply on. A procedure lasts at most %.0f ms.
+The rig's supply comes back in phase after a contactor opening.""" % MAX_MS)
+    sys.exit(2)
+
+
+def parse(text):
+    t, steps, cmds, drops, scopes = 0.0, [], [], [], []
+    for n, raw in enumerate(text.splitlines(), 1):
+        w = raw.split("#")[0].split()
+        if not w:
+            continue
+        c = w[0].lower()
+        try:
+            if c == "scope" and len(w) == 1:
+                scopes.append(t)
+                continue
+            if c not in ("angle", "run", "drop") or len(w) != 2:
+                raise ValueError
+            v = float(w[1])
+        except ValueError:
+            usage("line %d: cannot read '%s'" % (n, raw.strip()))
+        if c == "angle":
+            if not 20 <= v <= 160 or v != int(v):
+                usage("line %d: angle must be a whole number 20..160" % n)
+            cmds.append((max(t, 1.0) + 0.5, "A %d" % int(v)))
+            continue
+        if c == "run" and not 1 <= v <= 3000:
+            usage("line %d: run 1..3000 ms" % n)
+        if c == "drop" and not 20 <= v <= 500:
+            usage("line %d: drop 20..500 ms" % n)
+        if c == "drop":
+            drops.append((t / 1e3, v / 1e3))
+        steps.append((t, t + v, "%s %g ms" % (c, v)))
+        t += v
+    if scopes and max(scopes) + 40.0 > t:
+        steps.append((t, max(scopes) + 40.0, "run (scope)"))
+        t = max(scopes) + 40.0
+    if t <= 0:
+        usage("empty procedure")
+    if t > MAX_MS + 1e-9:
+        usage("procedure lasts %.0f ms, at most %.0f ms" % (t, MAX_MS))
+    if len(drops) > 1:
+        usage("at most one 'drop' per procedure")
+    return t, steps, cmds, drops, scopes
+
+
+def main():
+    a = sys.argv[1:]
+    if not a or a[0] in ("-h", "--help"):
+        usage("usage")
+    elf = a[0]
+    if not os.path.isfile(elf):
+        usage("no such file: " + elf)
+    text = DEFAULT
+    if len(a) > 1:
+        try:
+            text = open(a[1]).read()
+        except OSError as e:
+            usage("cannot read procedure: %s" % e)
+    t_ms, steps, cmds, drops, scopes = parse(text)
+    scen = dict(RIG)
+    scen.update({"t_end": t_ms / 1e3, "drop": (drops[0][0], drops[0][1], 0.0) if drops else None,
+                 "cmds": [(c[0] / 1e3, c[1]) for c in cmds]})
+    mains = pm2_lab_plant.Mains(scen)
+    work = tempfile.mkdtemp(prefix="lab-")
+    res = pm2_lab_renode.run(elf, mains, scen, work, 300)
+    print("=== unit console")
+    for m in res["msgs"]:
+        p = m.split(None, 2)
+        print("%10.3f ms  %s" % (float(p[1]) / 1e3, p[2] if len(p) > 2 else ""))
+    if not res["ended"]:
+        print("lab-bench: the simulation did not complete: " + res["error"])
+        return 1
+    report(mains, scen, res, steps, scopes)
+    return 0
+
+
+def report(mains, scen, res, steps, scopes):
+    zs = mains.zeros()
+    zt = [z for z, k in zs]
+    kz = dict((k, z) for z, k in zs)
+    absent = mains.absent
+    offs = sorted(res["off"])
+    cond = []
+    for t, p, k in res["on"]:
+        j = bisect.bisect_right(offs, t)
+        cond.append((t, offs[j] if j < len(offs) else 1e18, k))
+    cmd_t = res["uart"]
+    cmd_deg = [int(c[1].split()[1]) for c in scen["cmds"]][:len(cmd_t)]
+    pulses, up = [], None
+    for t, lv in res["gate"]:
+        if lv and up is None:
+            up = t
+        elif not lv and up is not None:
+            pulses.append((up, t))
+            up = None
+    if up is not None:
+        pulses.append((up, mains.t_end))
+
+    def angle_at(z):
+        a = [d for t, d in zip(cmd_t, cmd_deg) if t <= z - 2000.0]
+        return a[-1] if a else None
+
+    print("=== rig: 230 V 50 Hz, 2 kW heater; per step")
+    print("%-14s %6s %8s %9s %12s %12s %10s" % ("step", "halves", "turn-ons", "no turn", "timing us", "pulse us", "gate/half"))
+    for t0, t1, name in steps:
+        t0u, t1u = t0 * 1e3, t1 * 1e3
+        halves = [(z, k) for z, k in zs if t0u <= z and kz.get(k + 1, 1e18) <= t1u]
+        n_on, missing, errs = 0, 0, []
+        for z, k in halves:
+            ons = [c for c in cond if c[2] == k]
+            n_on += len(ons)
+            a = angle_at(z)
+            if not ons:
+                missing += 1 if a is not None else 0
+                continue
+            zp = kz.get(k - 1)
+            h = (z - zp) if zp is not None else (kz[k + 1] - z)
+            if a is not None:
+                errs.append(ons[0][0] - (z + a / 180.0 * h))
+        ps = [(a, b) for a, b in pulses if t0u <= a < t1u]
+        gmax = 0.0
+        for z, k in halves:
+            zn = kz[k + 1]
+            gmax = max(gmax, sum(max(0.0, min(b, zn) - max(a, z)) for a, b in pulses))
+        tim = "%+.0f..%+.0f" % (min(errs), max(errs)) if errs else "-"
+        pw = "%.0f..%.0f" % (min(b - a for a, b in ps), max(b - a for a, b in ps)) if ps else "-"
+        print("%-14s %6d %8d %9d %12s %12s %10.0f" % (name, len(halves), n_on, missing, tim, pw, gmax))
+        for a0, a1 in absent:
+            if t0u <= a0 < t1u:
+                late = [a for a, b in pulses if a0 < a < a1]
+                print("    supply off %.1f..%.1f ms: %d gate pulses while off" % (a0 / 1e3, a1 / 1e3, len(late)))
+    print("    timing: turn-on minus (zero + angle/180 x previous half-cycle), on the rig's voltage zeros")
+    for s in scopes:
+        t0, t1 = s * 1e3, s * 1e3 + 40000.0
+        print("=== scope %.1f..%.1f ms" % (t0 / 1e3, t1 / 1e3))
+        ev = [(t, lv) for t, kind, lv in mains.events() if kind == "Z" and t0 <= t < t1]
+        for z, k in zs:
+            if t0 <= z < t1:
+                ev.append((z, "zero"))
+        for a, b in pulses:
+            if t0 <= a < t1:
+                ev.append((a, "gate pulse %.0f us" % (b - a)))
+        for c in cond:
+            if t0 <= c[0] < t1:
+                ev.append((c[0], "triac turns on"))
+        for t, x in sorted(ev, key=lambda e: e[0]):
+            if isinstance(x, str):
+                print("%12.1f us  %s" % (t, "line voltage zero" if x == "zero" else x))
+            else:
+                print("%12.1f us  PC8 %s" % (t, "rises" if x else "falls"))
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,7 @@
+/ {
+	zephyr,user {
+		zc-gpios = <&gpioc 8 GPIO_ACTIVE_HIGH>;
+		sense-gpios = <&gpioc 9 GPIO_ACTIVE_HIGH>;
+		gate-gpios = <&gpioc 0 GPIO_ACTIVE_HIGH>;
+	};
+};
