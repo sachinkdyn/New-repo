@@ -8,8 +8,7 @@ Brief: Firmware on simulated boards: Zephyr RTOS on Renode. Box settings mat bad
 | 3.2 Context | khaali chhod do | |
 | 3.3 Prompt | "Upload a file" se daalo (ya poora text paste karo) | `4_prompt/PROMPT.md` |
 | 4 Files | `files` mein `ig2.zip` daalo (ye `/app/files/ig2.zip` banti hai) | `3_files/ig2.zip` |
-| Hooks | `hooks/setup.sh` mein poora paste karo: zip ko `/app/ig2` mein kholta hai, owner `engineer` | `3_hooks/setup.sh` |
-| task.json | `agent_user` = `engineer`; `artifacts` aur `primary_artifact` = `/app/ig2/` (review ka "Fix it" button) | |
+| Hooks / task.json | builder mein nahi badalte. Support ko `3_hooks/SUPPORT_MESSAGE.txt` bhejo; staff `agent_user` = `engineer`, `hooks/setup.sh` aur `artifacts`/`primary_artifact` = `/app/ig2/` lagayenge. Tab tak prompt model se khud zip kholwata hai. | `3_hooks/setup.sh` |
 | 4 Files | `task` folder mein dono docs daalo: ye `/app/data/task/` mein aate hain | `3_files/IG-2_engine_and_trigger_wheel.txt`, `3_files/IG-2_coil_driver_and_board.txt` |
 | 4 Files | `task` ke andar `lab` naam ka folder banao aur teeno files daalo: ye hidden bench hai, model inhe padh nahi sakta | `3_files/lab/run`, `3_files/lab/ig2_engine.py`, `3_files/lab/ig2_renode.py` |
 | 5.1 Your steps | paste karo | `5.1_steps/steps.md` |

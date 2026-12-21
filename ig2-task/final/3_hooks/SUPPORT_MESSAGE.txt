@@ -1,0 +1,23 @@
+Hi, my task "IG-2 ignition module: firmware for the 12-1 trigger wheel" (brief: Firmware on simulated boards: Zephyr · Renode) was sent back with two fixes: run the agent as engineer instead of root, and put the project in /app/ig2 via hooks/setup.sh with artifacts/primary_artifact = /app/ig2/. The web builder has no place for agent_user, hooks or artifacts (Ask confirmed this; a file made on the Files screen lands in /app/data/task/). Could you please set these for my task, or for the brief?
+
+1. agent_user: engineer (the hidden bench in /opt/lab stays readable only by the lab user).
+2. hooks/setup.sh (below): unpacks /app/files/ig2.zip to /app/ig2 and gives it to engineer.
+3. task.json: "artifacts": ["/app/ig2/"], "primary_artifact": "/app/ig2/".
+
+The prompt, gold, wrong answers and grader already use /app/ig2. Until the hook is in, the prompt tells the model to unpack the zip to /app/ig2 itself, and it works both ways.
+
+hooks/setup.sh:
+#!/bin/sh
+set -e
+Z=$(ls /app/files/ig2.zip /app/data/task/ig2.zip 2>/dev/null | head -n 1)
+[ -n "$Z" ] || { echo "ig2.zip not found" >&2; exit 1; }
+rm -rf /app/ig2
+mkdir -p /app/ig2
+python3 -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$Z" /app/ig2.tmp
+if [ -f /app/ig2.tmp/ig2/CMakeLists.txt ]; then cp -a /app/ig2.tmp/ig2/. /app/ig2/; else cp -a /app/ig2.tmp/. /app/ig2/; fi
+rm -rf /app/ig2.tmp
+chown -R engineer:engineer /app/ig2
+chmod -R u+rwX,go+rX /app/ig2
+[ -d /opt/lab ] && chmod -R go-rwx /opt/lab || true
+
+Thank you.
