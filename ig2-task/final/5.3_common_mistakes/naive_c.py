@@ -1,7 +1,7 @@
 """Common mistake C: gap correction measured once on the lab dyno (a table of gap/tooth ratio against rpm at the dyno load): wrong whenever load or temperature differ from the dyno."""
 import os
 
-ROOT = "/home/engineer/ig2"
+ROOT = "/app/ig2"
 FILES = {
     'CMakeLists.txt': 'cmake_minimum_required(VERSION 3.20.0)\nfind_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})\nproject(ig2)\nfile(GLOB app_sources src/*.c)\ntarget_sources(app PRIVATE ${app_sources})\n',
     'app.overlay': '/ {\n\tzephyr,user {\n\t\tckp-gpios = <&gpioc 8 GPIO_ACTIVE_HIGH>;\n\t\tcoil-gpios = <&gpioc 0 GPIO_ACTIVE_HIGH>;\n\t};\n};\n',

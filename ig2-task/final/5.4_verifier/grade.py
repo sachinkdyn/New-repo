@@ -55,8 +55,8 @@ def has_answer(d):
 
 def find_project(app):
     """The handed-in project: the folder whose src/ holds the engineer's firmware."""
-    for c in ('/home/engineer/ig2', os.path.join(app, PROJECT), os.path.join(app, 'home', 'engineer', 'ig2'),
-              '/app/ig2', app):
+    for c in ('/app/ig2', os.path.join(app, PROJECT), app,
+              '/home/engineer/ig2', os.path.join(app, 'home', 'engineer', 'ig2')):
         if has_answer(c):
             return c
     for root in ('/home', app):

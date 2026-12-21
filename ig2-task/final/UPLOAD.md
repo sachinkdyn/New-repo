@@ -7,11 +7,13 @@ Brief: Firmware on simulated boards: Zephyr RTOS on Renode. Box settings mat bad
 | 3.1 Title | `IG-2 ignition module: firmware for the 12-1 trigger wheel` | |
 | 3.2 Context | khaali chhod do | |
 | 3.3 Prompt | "Upload a file" se daalo (ya poora text paste karo) | `4_prompt/PROMPT.md` |
-| 4 Files | `files` mein `ig2.zip` daalo: ye `/app/files/ig2/` mein khulti hai. Hook nahi chahiye. | `3_files/ig2.zip` |
+| 4 Files | `files` mein `ig2.zip` daalo (ye `/app/files/ig2.zip` banti hai) | `3_files/ig2.zip` |
+| Hooks | `hooks/setup.sh` mein poora paste karo: zip ko `/app/ig2` mein kholta hai, owner `engineer` | `3_hooks/setup.sh` |
+| task.json | `agent_user` = `engineer`; `artifacts` aur `primary_artifact` = `/app/ig2/` (review ka "Fix it" button) | |
 | 4 Files | `task` folder mein dono docs daalo: ye `/app/data/task/` mein aate hain | `3_files/IG-2_engine_and_trigger_wheel.txt`, `3_files/IG-2_coil_driver_and_board.txt` |
 | 4 Files | `task` ke andar `lab` naam ka folder banao aur teeno files daalo: ye hidden bench hai, model inhe padh nahi sakta | `3_files/lab/run`, `3_files/lab/ig2_engine.py`, `3_files/lab/ig2_renode.py` |
 | 5.1 Your steps | paste karo | `5.1_steps/steps.md` |
-| 5.2 Correct answer | upload karo; answer path: `/home/engineer/ig2/` | `5.2_correct_answer/gold.py` |
+| 5.2 Correct answer | upload karo; answer path: `/app/ig2/` | `5.2_correct_answer/gold.py` |
 | 5.3 Common mistakes | paanchon upload karo | `5.3_common_mistakes/naive_a.py` … `naive_e.py` |
 | 5.4 Verifier | is folder ki **saari 9 files** flat upload karo, bina kisi folder ke | `5.4_verifier/*` |
 | 6 Verify | dabao; result SOUND aana chahiye | |
@@ -19,12 +21,12 @@ Brief: Firmware on simulated boards: Zephyr RTOS on Renode. Box settings mat bad
 
 Agar builder `lab/run` ka executable bit hata de aur lab-bench na chale, mujhe batao. `run` ek Python script hai, aur uski pehli line `#!/usr/bin/env python3` hai.
 
-## Lab files (root agent)
-Box mein model `root` ban kar chalta hai, isliye wo `/opt/lab` padh sakta hai. Isliye lab ki files mein engine ka koi formula nahi hai, sirf dyno ke ek operating point ki calibration table hai (speed aur crank angle ke hisaab se crank ki speed). Load ka koi term nahi, spark noise ka koi code nahi. Hidden runs, load ki range aur noise ke exact numbers sirf grader (`verifier/`) mein hain, jo model ke box mein aate hi nahi. Support se `agent_user` ko `engineer` karwana phir bhi achha rahega.
+## Lab files
+Model ab `engineer` user ban kar chalega, isliye `/opt/lab` (sirf `lab` user ka) wo padh nahi sakta; sirf `lab-bench` command chala sakta hai. Lab files mein phir bhi engine ka formula nahi hai, sirf dyno ke ek operating point ki table. Hidden runs sirf grader (`verifier/`) mein hain.
 
 ## Grader kit README ke baare mein
 - `report.py` kit wali file hi hai, bina kisi badlaav ke. Ise kit se dobara copy karke bhi upload kar sakte ho.
-- README answer ke liye `/app/<project>/` kehta hai, par is box mein model `/app` mein likh nahi sakta (SG-4 mein yahi hua tha). Isliye Correct answer screen par `/home/engineer/ig2/` hi likhna. Grader answer ko `/app` mein bhi dhoondhta hai, toh koi bhi path chalega.
+- Answer `/app/ig2/` mein hai (review ke hisaab se). Grader pehle `/app/ig2` dekhta hai.
 - `report.py` har note ke sirf pehle 600 characters rakhta hai. grade.py ke notes ab isi limit ke andar likhe jaate hain, aur har run ka time note ke end mein rehta hai.
 
 ## Expected scores
@@ -53,6 +55,6 @@ Ye scores is machine par asli grader se measure kiye: `report.py` → `grade.py`
 - Renode board ko bina SVD ke load karta hai, kyunki internet nahi hai aur download ka timeout ~100 s leta.
 - Ek waqt mein ek hi Renode chalta hai, quantum 10 ms. Load mein bhi coil edges ka time bilkul same aata hai.
 - Har error check ke note mein likha jaata hai: answer nahi mila, build fail, Renode, timeout. Note mein har run ka wall time bhi likha hota hai.
-- Answer `/home/engineer/ig2` mein aata hai. Agar wahan na mile, grader `/home` aur `/app` mein bhi dhoondhta hai.
+- Answer `/app/ig2` mein aata hai (setup.sh wahan kholta hai).
 
 Verify mein kuch bhi fail ho, toh poora log ya screenshot bhejo.

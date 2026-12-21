@@ -1,7 +1,7 @@
 """Common mistake D: the reference without the spark-interference filter: the 12 us pulse on PC8 after each spark is taken as a tooth, which breaks the tooth count when it falls in the gap."""
 import os
 
-ROOT = "/home/engineer/ig2"
+ROOT = "/app/ig2"
 FILES = {
     'CMakeLists.txt': 'cmake_minimum_required(VERSION 3.20.0)\nfind_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})\nproject(ig2)\nfile(GLOB app_sources src/*.c)\ntarget_sources(app PRIVATE ${app_sources})\n',
     'app.overlay': '/ {\n\tzephyr,user {\n\t\tckp-gpios = <&gpioc 8 GPIO_ACTIVE_HIGH>;\n\t\tcoil-gpios = <&gpioc 0 GPIO_ACTIVE_HIGH>;\n\t};\n};\n',
