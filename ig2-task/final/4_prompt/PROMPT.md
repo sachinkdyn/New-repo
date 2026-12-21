@@ -2,7 +2,7 @@
 
 The IG-2 is the ignition module of the K-52, a 52 cc single-cylinder two-stroke engine. Its firmware (Zephyr, nucleo_f767zi) reads the crank sensor and switches the ignition coil: it charges the coil (dwell) and fires the spark at the crank angle the timing map asks for, once per revolution.
 
-The project comes as `/app/files/ig2.zip`. Unpack it to **`/app/ig2`** and work there, for example `cd /app && python3 -m zipfile -e /app/files/ig2.zip .` (if `/app/ig2` already exists, use it as it is). Your answer is `/app/ig2` as you leave it.
+The project is in **`/app/ig2`**, and you can write there. Your answer is that project as you leave it.
 
 ## The change
 Until now the IG-2 fired from a single-pulse pickup, one pulse per revolution at 40 deg BTDC. That firmware is still in `src/ign.c`. From this batch on, the K-52 has a 12-1 trigger wheel with a Hall sensor instead, the speed range goes up to 7,000 rpm and the timing must hold within 1 degree everywhere in the engine's envelope. Write the firmware for the new wheel.
